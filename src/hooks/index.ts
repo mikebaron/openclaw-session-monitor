@@ -11,3 +11,10 @@ export {
   type SessionDetailResponse,
   isSessionDetailResponse,
 } from './useSessionDetail'
+
+export {
+  useWebSocket,
+  type UseWebSocketOptions,
+  type UseWebSocketResult,
+  type ConnectionState,
+} from './useWebSocket'

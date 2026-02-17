@@ -298,3 +298,36 @@ Started: 2026-02-16 20:02 PST
   - Body scroll lock: set overflow='hidden' on mount, restore on unmount
   - Regex for code blocks: /```(\w+)?\n?([\s\S]*?)```/g handles optional language
 ---
+
+## 2026-02-17 05:38 PST - US-010: Add model filter and sort controls
+- Created src/components/FilterBar.tsx with:
+  - Model dropdown filter (All, Claude Sonnet, Claude Opus, GPT Codex, Llama)
+  - Sort dropdown (Most Recent, Most Tokens, Alphabetical)
+  - URL param persistence via useEffect + history.replaceState
+  - Clean URL when using default filters (no query params)
+- Exported utility functions:
+  - `filterSessionsByModel(sessions, model)` - filters by model type with pattern matching
+  - `sortSessions(sessions, sortOption)` - sorts by recent, tokens, or alphabetical
+  - `applyFilters(sessions, filterState)` - combines filter and sort
+  - `parseFiltersFromUrl(searchParams)` - parses URL params to FilterState
+  - `serializeFiltersToUrl(state)` - converts FilterState to URLSearchParams
+- Exported types: FilterState, ModelFilter, SortOption
+- Exported constants: MODEL_OPTIONS, SORT_OPTIONS, DEFAULT_FILTER_STATE
+- Model filtering uses pattern matching (e.g., 'codex' matches 'gpt-5.2-codex')
+- 48 tests covering:
+  - Component rendering (dropdowns, labels)
+  - Filter state display and interactions
+  - onFilterChange callbacks with correct payloads
+  - Accessibility (aria-label, label associations)
+  - URL parsing and serialization
+  - Session filtering by model (including case-insensitivity)
+  - Session sorting (recent, tokens, alphabetical)
+  - applyFilters combining filter + sort
+  - URL sync behavior
+- Files changed: 3 files (828 insertions)
+- Commit: b7e4388
+- **Learnings:**
+  - Pattern matching for model filters allows flexible matching (e.g., 'codex' in 'gpt-5.2-codex')
+  - URL params should only include non-default values for cleaner URLs
+  - Mocking window.location in tests requires Object.defineProperty with writable: true
+---

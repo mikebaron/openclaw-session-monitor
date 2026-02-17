@@ -430,9 +430,16 @@ const PORT = process.env.PORT ?? 3001;
 
 // Only start if this is the main module
 if (import.meta.url === `file://${process.argv[1]}`) {
+  // Dynamic import to avoid circular dependency issues in tests
+  const { createWebSocketServer, WS_PORT } = await import('./websocket.js');
+
   const app = createApp();
   app.listen(PORT, () => {
     console.log(`🔍 OpenClaw Session Monitor server running on port ${PORT}`);
     console.log(`   Sessions API: http://localhost:${PORT}/api/sessions`);
   });
+
+  // Start WebSocket server for real-time updates
+  createWebSocketServer();
+  console.log(`📡 WebSocket server running on port ${WS_PORT}`);
 }
