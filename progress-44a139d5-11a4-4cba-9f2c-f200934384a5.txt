@@ -21,6 +21,9 @@ Started: 2026-02-16 20:02 PST
 - **Time-based testing**: Tests involving time (stall detection, relative time) should use `vi.useFakeTimers()` and `vi.setSystemTime()` for deterministic results
 - **JSONL parsing**: Session files in ~/.openclaw/agents/main/sessions/{sessionId}.jsonl contain session, model_change, and message entry types
 - **Error type checking**: Use `(error as NodeJS.ErrnoException).code === 'ENOENT'` for file not found errors in Node.js
+- **WebSocket server**: Uses `ws` package, runs on port 3002, broadcasts every 3 seconds
+- **WebSocket hook pattern**: Connect with auto-reconnect (max 3 attempts), fallback to polling on failure
+- **WebSocket testing**: Mock WebSocket class with static instance tracking; set up message collectors before connection
 
 ---
 
@@ -330,4 +333,42 @@ Started: 2026-02-16 20:02 PST
   - Pattern matching for model filters allows flexible matching (e.g., 'codex' in 'gpt-5.2-codex')
   - URL params should only include non-default values for cleaner URLs
   - Mocking window.location in tests requires Object.defineProperty with writable: true
+---
+
+## 2026-02-17 05:52 PST - US-011: Add WebSocket for real-time updates
+- Created server/websocket.ts with SessionWebSocketServer class:
+  - Creates WebSocket server on port 3002
+  - Broadcasts session updates every 3 seconds (configurable)
+  - Sends initial data immediately on client connection
+  - Handles errors gracefully with error message type
+  - Methods: start(), stop(), broadcast(), getClientCount()
+- Updated server/index.ts to start WebSocket server alongside Express
+- Created src/hooks/useWebSocket.ts:
+  - Connects to WebSocket at ws://localhost:3002
+  - Returns { sessions, isLoading, error, connectionState, lastUpdate, refetch }
+  - ConnectionState: 'connecting' | 'connected' | 'disconnected' | 'polling'
+  - Automatic reconnection with max 3 attempts (3s delay between)
+  - Falls back to HTTP polling (5s interval) if WebSocket fails
+  - Cleans up on unmount (closes connection, clears intervals)
+- Added ws package and @types/ws to dependencies
+- Updated src/hooks/index.ts to export useWebSocket and related types
+- Server tests (14 tests):
+  - WebSocket server creation and lifecycle
+  - Client connections and disconnections
+  - Initial session data on connection
+  - Error handling when fetchSessions fails
+  - Broadcasting to multiple clients
+- Frontend tests (20 tests):
+  - Hook return shape and initial states
+  - WebSocket connection and message handling
+  - Reconnection behavior
+  - Polling fallback after max reconnect attempts
+  - Disabled state and cleanup
+- Files changed: 9 files (1381 insertions)
+- Commit: 477bb7d
+- **Learnings:**
+  - MockWebSocket class for testing needs static instance tracking for test assertions
+  - When testing reconnection fallback, be aware that successful polling clears the error
+  - WebSocket tests with real connections need short timeouts (50ms) for message receipt
+  - Use message collectors set up before connection to avoid missing initial messages
 ---
