@@ -252,3 +252,49 @@ Started: 2026-02-16 20:02 PST
   - Content can be string or array of ContentBlock (text or toolCall)
   - Use `(error as NodeJS.ErrnoException).code === 'ENOENT'` for file not found detection
 ---
+
+## 2026-02-17 05:30 PST - US-009: Build session detail modal
+- Created src/components/SessionDetailModal.tsx with full modal overlay:
+  - Dark overlay (bg-black/80) with centered content
+  - Close button (X) and ESC key to close
+  - Overlay click to close (but not content click)
+  - Accessibility: role="dialog", aria-modal="true", aria-label
+  - Body scroll lock when modal is open
+- Metadata section displays:
+  - Session key (truncated with full in title)
+  - Model name (purple highlight)
+  - Message count
+  - Started time (relative format)
+- Messages list with role icons:
+  - User: blue user icon
+  - Assistant: purple computer icon
+  - Tool: green gear icon
+  - System: gray chip icon
+- Code blocks with basic syntax highlighting:
+  - Highlights strings (green), numbers (yellow), keywords (purple), comments (gray)
+  - Supports common languages: javascript, typescript, python, bash, sql, json
+  - data-language attribute for testing
+- Tool calls display:
+  - Shows tool name with emoji
+  - JSON formatted arguments
+- Usage info per message:
+  - Input/output token counts
+  - Cost when available
+- Loading state with spinner
+- Error state with warning icon
+- Created src/hooks/useSessionDetail.ts:
+  - Fetches session detail from /api/sessions/:sessionId
+  - Returns { sessionDetail, isLoading, error, refetch }
+  - Type guard: isSessionDetailResponse
+  - Handles 404 as "Session not found" error
+  - Clears data when sessionId changes to null
+- Updated src/hooks/index.ts to export useSessionDetail
+- Tests: 33 tests for SessionDetailModal, 22 tests for useSessionDetail
+- Files changed: 6 files (1274 insertions)
+- Commit: 8c8d19a
+- **Learnings:**
+  - vi.mock with inline factory for hooks allows returning different values per test
+  - Testing ESC key: fireEvent.keyDown(document, { key: 'Escape' })
+  - Body scroll lock: set overflow='hidden' on mount, restore on unmount
+  - Regex for code blocks: /```(\w+)?\n?([\s\S]*?)```/g handles optional language
+---
