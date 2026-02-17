@@ -5,3 +5,9 @@ export {
   isRecentlyActive,
   truncateText,
 } from './SessionCard';
+
+export { SessionGrid, type SessionGridProps } from './SessionGrid';
+export {
+  formatLastRefresh,
+  sortSessionsByRecent,
+} from './SessionGrid';
