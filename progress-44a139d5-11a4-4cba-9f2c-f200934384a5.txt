@@ -1,0 +1,220 @@
+# Progress Log
+Run: 44a139d5-11a4-4cba-9f2c-f200934384a5
+Task: Create OpenClaw Session Monitor - standalone web visualization for monitoring active OpenClaw sessions
+Started: 2026-02-16 20:02 PST
+
+## Codebase Patterns
+- **Stack**: Vite 7.x + React 19 + TypeScript + Tailwind CSS v4
+- **Backend**: Express 5 + TypeScript in server/ folder, runs with tsx
+- **Testing**: Vitest with React Testing Library, globals enabled, jsdom environment
+- **Server Testing**: Separate vitest config (server/vitest.config.ts) with node environment
+- **Config split**: vite.config.ts for build, vitest.config.ts for client tests, server/vitest.config.ts for server tests
+- **Path aliases**: Use `@/types/...` not `@types/...` (conflicts with DefinitelyTyped @types packages)
+- **CSS**: Tailwind v4 uses `@import "tailwindcss"` instead of `@tailwind` directives
+- **Tailwind plugin**: Uses `@tailwindcss/vite` plugin (no tailwind.config.js needed in v4 with defaults)
+- **Scripts**: `npm run test` (both), `npm run test:server`, `npm run typecheck`, `npm run build`, `npm run dev`, `npm run server`
+- **Type exports**: Use `export { type X }` syntax for TypeScript types (required by verbatimModuleSyntax)
+- **Type guards pattern**: Create `isTypeName(value: unknown): value is TypeName` functions alongside interfaces
+- **API pattern**: Server normalizes openclaw CLI output (timestamps to ISO, defaults for optional fields)
+- **Hook testing with fake timers**: Use `vi.advanceTimersByTime()` then `await act(async () => await Promise.resolve())` to flush promises. Don't use `vi.runAllTimersAsync()` with interval-based hooks.
+- **Utils folder**: src/utils/ for pure utility functions, exported via src/utils/index.ts
+- **Time-based testing**: Tests involving time (stall detection, relative time) should use `vi.useFakeTimers()` and `vi.setSystemTime()` for deterministic results
+
+---
+
+## 2026-02-16 20:05 PST - US-001: Initialize project with Vite + React + TypeScript
+- Created project scaffolding with Vite + React + TypeScript template
+- Added Tailwind CSS v4 with @tailwindcss/vite plugin
+- Created folder structure: src/components, src/api, src/types, src/hooks, src/test
+- Configured path aliases (@/, @components/, @api/, @types/, @hooks/)
+- Added README.md with project overview and setup instructions
+- Set up Vitest with React Testing Library
+- Created App component with "OpenClaw Session Monitor" heading and Tailwind styling
+- Files changed: 22 files
+- Commit: f22c5ba
+- **Learnings:**
+  - Tailwind CSS v4 uses `@tailwindcss/vite` plugin and `@import "tailwindcss"` syntax
+  - Separate vitest.config.ts from vite.config.ts to avoid TypeScript errors with test property
+  - Vite won't scaffold in non-empty directories; create in temp then copy files
+---
+
+## 2026-02-16 20:14 PST - US-002: Create TypeScript types for session data
+- Created src/types/session.ts with fully documented interfaces:
+  - `TokenUsage` interface for token counts
+  - `ToolCall` interface for tool invocations with id, name, arguments, result, timing
+  - `Message` interface with role, content, timestamp, usage, toolCalls
+  - `Session` interface with all required fields (key, sessionId, model, tokens, etc.) plus optional fields (messages, status, costUsd, title)
+  - `SessionListResponse` interface matching openclaw sessions --json output
+- All interfaces have comprehensive JSDoc comments
+- Created type guards: `isTokenUsage`, `isToolCall`, `isMessage`, `isSession`, `isSessionListResponse`
+- Created src/types/index.ts for clean re-exports
+- Created src/types/session.test.ts with 38 tests covering:
+  - Positive cases for all type guards
+  - Null/undefined handling
+  - Missing required fields
+  - Wrong types
+  - Optional field handling
+  - Type usage verification
+- Files changed: 4 files (528 insertions)
+- Commit: 0faea00
+- **Learnings:**
+  - Use `export { type X }` syntax with verbatimModuleSyntax enabled
+  - Type guards should check all required fields explicitly for runtime safety
+---
+
+## 2026-02-16 20:25 PST - US-003: Create Express backend with sessions endpoint
+- Created server/ folder with Express + TypeScript setup
+- Created server/index.ts with Express app including:
+  - GET /api/sessions endpoint that runs `openclaw sessions --json --active N`
+  - GET /api/health endpoint for health checks
+  - CORS configured for localhost:5173 and 127.0.0.1:5173
+  - Normalizes raw session data (timestamp ms → ISO string, default abortedLastRun)
+- Created server/tsconfig.json with NodeNext module resolution
+- Created server/vitest.config.ts with node environment
+- Updated vitest.config.ts to exclude server/ tests
+- Updated package.json with new scripts:
+  - `npm run server` - starts backend on port 3001 using tsx
+  - `npm run test:server` - runs server tests
+  - `npm run test` - runs both client and server tests
+  - `npm run typecheck` - checks both client and server code
+- Added dependencies: express, cors, tsx, supertest
+- Server/index.test.ts with 11 tests covering:
+  - normalizeSession transformation
+  - Health endpoint
+  - Sessions endpoint success/error cases
+  - Custom active minutes parameter
+  - CORS headers verification
+- Files changed: 7 files (1760 insertions)
+- Commit: a66239c
+- **Learnings:**
+  - Keep client and server vitest configs separate (different environments: jsdom vs node)
+  - Use exclude in vitest config to prevent cross-environment test loading
+  - openclaw sessions --json returns updatedAt as Unix timestamp (ms), not ISO string
+  - Express 5 is out and works well with TypeScript
+---
+
+## 2026-02-16 20:36 PST - US-004: Create session data fetching hook
+- Created src/hooks/useSessions.ts:
+  - Custom hook with configurable polling interval (default 5000ms)
+  - Returns { sessions, isLoading, error, refetch }
+  - Validates API response format using `isSessionListResponse` type guard
+  - Handles loading state, error state, and successful data
+  - Supports `enabled` option to disable fetching
+  - Properly cleans up interval on unmount
+- Created src/hooks/index.ts for clean re-exports
+- Created src/hooks/useSessions.test.ts with 15 tests covering:
+  - Hook export and return shape
+  - Initial loading state
+  - Successful fetch and session data
+  - Error states (HTTP error, network error, invalid format)
+  - Polling behavior (default 5000ms interval)
+  - Custom poll interval
+  - Unmount cleanup (stops polling)
+  - Manual refetch function
+  - Error clearing on successful refetch
+  - Disabled state
+  - Session updates on subsequent polls
+- Files changed: 4 files (534 insertions)
+- Commit: c5937e2
+- **Learnings:**
+  - Use `@/types/session` not `@types/session` (conflicts with DefinitelyTyped)
+  - When testing hooks with fake timers, use `vi.advanceTimersByTime()` then `await act(async () => await Promise.resolve())` to flush promises
+  - Don't use `vi.runAllTimersAsync()` with interval-based hooks (causes infinite loop)
+  - Use `globalThis.fetch` instead of `global.fetch` for TypeScript compatibility
+---
+
+## 2026-02-16 20:44 PST - US-005: Build session card component
+- Created src/components/SessionCard.tsx with full visual card component:
+  - Accepts Session prop with optional onClick handler
+  - Displays session key truncated to 30 chars with ellipsis
+  - Model color coding: claude-sonnet-4-5 (blue), claude-opus-4-5 (purple), gpt-5.2-codex (green), default (gray)
+  - Formatted token count (e.g., 45.2k, 1.5M)
+  - Relative time since last update (e.g., 5m ago, 2h ago)
+  - Pulse animation for active sessions (updated < 60s ago)
+  - Hover overlay showing detailed session info (sessionId, input/output tokens, context tokens, status)
+  - Full keyboard accessibility (Enter/Space to click, tabIndex)
+- Created src/components/index.ts for clean re-exports
+- Exported utility functions: formatTokenCount, formatRelativeTime, isRecentlyActive, truncateText
+- Created src/components/SessionCard.test.tsx with 43 tests covering:
+  - Component rendering and Session prop acceptance
+  - Session key truncation behavior
+  - Model name display and color coding
+  - Token count formatting
+  - Relative time display
+  - Activity indicator (pulse animation) with boundary tests
+  - Hover effect details
+  - Click and keyboard event handling
+  - Accessibility attributes (role, tabIndex, title)
+  - Utility function edge cases
+- Files changed: 3 files (609 insertions)
+- Commit: eba2262
+- **Learnings:**
+  - Tailwind CSS v4 supports arbitrary opacity with color (e.g., `bg-blue-500/10`)
+  - Use `data-testid` for React Testing Library queries
+  - Use `useMemo` for computed values based on props to avoid recalculating on every render
+---
+
+## 2026-02-16 20:53 PST - US-006: Build session grid layout
+- Created src/components/SessionGrid.tsx with full responsive grid component:
+  - Accepts sessions array, optional lastRefresh timestamp, and optional onSessionClick handler
+  - Responsive CSS grid: 1 col mobile, 2 cols tablet (sm), 3 cols laptop (lg), 4 cols desktop (xl)
+  - Sorts sessions by updatedAt descending (most recent first) using useMemo
+  - Header with session count (handles singular/plural: "1 session" vs "5 sessions")
+  - Last refresh time with relative formatting ("5 seconds ago", "2 minutes ago")
+  - Empty state with icon, "No active sessions" message, and helpful subtext
+- Exported utility functions: formatLastRefresh, sortSessionsByRecent
+- Updated src/components/index.ts to export SessionGrid and utilities
+- Created src/components/SessionGrid.test.tsx with 33 tests covering:
+  - Component rendering and header elements
+  - Session count formatting (0/1/multiple)
+  - Last refresh time display (optional, relative time formatting)
+  - Empty state rendering and messaging
+  - Session card rendering (one per session)
+  - Sorting by updatedAt descending
+  - Responsive grid CSS classes verification
+  - Click handling passed through to SessionCard
+  - formatLastRefresh utility (seconds, minutes, hours, edge cases)
+  - sortSessionsByRecent utility (ordering, immutability, edge cases)
+- Files changed: 3 files (457 insertions)
+- Commit: 89df325
+- **Learnings:**
+  - Tailwind responsive prefixes: sm:, lg:, xl: for breakpoint-specific styles
+  - Use `[...array].sort()` to avoid mutating original array when sorting
+  - Handle singular/plural text variations for better UX ("1 session" vs "X sessions")
+---
+
+## 2026-02-16 21:10 PST - US-007: Add stall detection visual indicators
+- Created src/utils/stallDetection.ts with:
+  - `isStalled(session, thresholdMinutes)` - checks if session is stalled (default 5 min threshold)
+  - `isExcludedModel(model)` - llama models excluded from stall detection
+  - `getStallDuration(session)` - returns minutes since last update
+  - `partitionSessions(sessions, thresholdMinutes)` - separates stalled and active sessions
+  - Exports DEFAULT_STALL_THRESHOLD_MINUTES (5) and EXCLUDED_MODELS (['llama'])
+- Updated SessionCard.tsx:
+  - Red border/glow (border-red-500, shadow-red-500/30, bg-red-500/10) for stalled sessions
+  - Warning icon indicator with accessible aria-label
+  - data-stalled attribute for testing
+  - Activity indicator hidden when stalled
+- Updated SessionGrid.tsx:
+  - Uses partitionSessions to separate stalled/active sessions
+  - "Possibly Stalled" section at top with warning icon and count header
+  - "Active" section header shown only when both stalled and active exist
+  - Both sections have responsive grid layout
+- Created src/utils/index.ts for clean re-exports
+- Added @utils path alias to tsconfig.app.json, vite.config.ts, vitest.config.ts
+- Created src/utils/stallDetection.test.ts with 30 tests covering:
+  - isStalled boundary conditions (5 min threshold)
+  - llama model exclusion
+  - Custom threshold support
+  - partitionSessions behavior
+  - getStallDuration calculation
+- Added 6 tests to SessionCard.test.tsx for stall indicators
+- Added 6 tests to SessionGrid.test.tsx for stalled section
+- Updated existing SessionGrid tests to use fake timers for consistent stall detection
+- Files changed: 10 files (693 insertions)
+- Commit: 517ea61
+- **Learnings:**
+  - When adding time-dependent features, existing tests may need fake timers to avoid flakiness
+  - Test data with old timestamps will trigger stall detection - update mock data or use fake timers
+  - Partition functions simplify splitting data for different visual treatments
+---

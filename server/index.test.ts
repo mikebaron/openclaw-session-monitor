@@ -7,16 +7,34 @@ import request from 'supertest';
 import {
   createApp,
   normalizeSession,
+  parseJSONLLine,
+  extractTextContent,
+  extractToolCalls,
+  convertToMessage,
+  getSessionFilePath,
   type RawSession,
   type NormalizedSession,
+  type JSONLMessageEntry,
+  type ContentBlock,
+  type SessionDetailResponse,
 } from './index.js';
+import { homedir } from 'os';
+import { join } from 'path';
 
 // Mock child_process exec
 vi.mock('child_process', () => ({
   exec: vi.fn(),
 }));
 
+// Mock fs/promises
+vi.mock('fs/promises', () => ({
+  readFile: vi.fn(),
+}));
+
 import { exec } from 'child_process';
+import { readFile } from 'fs/promises';
+
+const mockReadFile = vi.mocked(readFile);
 
 const mockExec = vi.mocked(exec);
 
@@ -318,5 +336,385 @@ describe('CORS', () => {
     expect(response.headers['access-control-allow-origin']).toBe(
       'http://127.0.0.1:5173'
     );
+  });
+});
+
+// ============================================================================
+// Session Detail Tests
+// ============================================================================
+
+describe('getSessionFilePath', () => {
+  it('should return correct path for session JSONL file', () => {
+    const sessionId = 'abc123-def456';
+    const expectedPath = join(homedir(), '.openclaw', 'agents', 'main', 'sessions', 'abc123-def456.jsonl');
+    expect(getSessionFilePath(sessionId)).toBe(expectedPath);
+  });
+});
+
+describe('parseJSONLLine', () => {
+  it('should parse valid JSON', () => {
+    const line = '{"type":"message","id":"123"}';
+    const result = parseJSONLLine(line);
+    expect(result).toEqual({ type: 'message', id: '123' });
+  });
+
+  it('should return null for empty string', () => {
+    expect(parseJSONLLine('')).toBeNull();
+  });
+
+  it('should return null for whitespace-only string', () => {
+    expect(parseJSONLLine('   ')).toBeNull();
+  });
+
+  it('should return null for invalid JSON', () => {
+    expect(parseJSONLLine('not valid json')).toBeNull();
+  });
+
+  it('should return null for incomplete JSON', () => {
+    expect(parseJSONLLine('{"type":"message"')).toBeNull();
+  });
+
+  it('should trim whitespace before parsing', () => {
+    const line = '  {"type":"test"}  ';
+    const result = parseJSONLLine(line);
+    expect(result).toEqual({ type: 'test' });
+  });
+});
+
+describe('extractTextContent', () => {
+  it('should return empty string for undefined', () => {
+    expect(extractTextContent(undefined)).toBe('');
+  });
+
+  it('should return string content as-is', () => {
+    expect(extractTextContent('hello world')).toBe('hello world');
+  });
+
+  it('should extract text from content array', () => {
+    const content: ContentBlock[] = [
+      { type: 'text', text: 'Hello' },
+      { type: 'text', text: 'World' },
+    ];
+    expect(extractTextContent(content)).toBe('Hello\nWorld');
+  });
+
+  it('should filter out non-text content blocks', () => {
+    const content: ContentBlock[] = [
+      { type: 'text', text: 'Hello' },
+      { type: 'toolCall', id: '123', name: 'exec', arguments: {} },
+      { type: 'text', text: 'World' },
+    ];
+    expect(extractTextContent(content)).toBe('Hello\nWorld');
+  });
+
+  it('should handle empty content array', () => {
+    expect(extractTextContent([])).toBe('');
+  });
+
+  it('should handle content array with no text blocks', () => {
+    const content: ContentBlock[] = [
+      { type: 'toolCall', id: '123', name: 'exec', arguments: {} },
+    ];
+    expect(extractTextContent(content)).toBe('');
+  });
+});
+
+describe('extractToolCalls', () => {
+  it('should return empty array for undefined', () => {
+    expect(extractToolCalls(undefined)).toEqual([]);
+  });
+
+  it('should return empty array for string content', () => {
+    expect(extractToolCalls('hello')).toEqual([]);
+  });
+
+  it('should extract tool calls from content array', () => {
+    const content: ContentBlock[] = [
+      { type: 'toolCall', id: 'tool1', name: 'exec', arguments: { command: 'ls' } },
+      { type: 'text', text: 'Some text' },
+      { type: 'toolCall', id: 'tool2', name: 'read', arguments: { path: '/tmp' } },
+    ];
+    
+    const result = extractToolCalls(content);
+    
+    expect(result).toHaveLength(2);
+    expect(result[0]).toEqual({ id: 'tool1', name: 'exec', arguments: { command: 'ls' } });
+    expect(result[1]).toEqual({ id: 'tool2', name: 'read', arguments: { path: '/tmp' } });
+  });
+
+  it('should return empty array when no tool calls present', () => {
+    const content: ContentBlock[] = [
+      { type: 'text', text: 'Hello' },
+    ];
+    expect(extractToolCalls(content)).toEqual([]);
+  });
+});
+
+describe('convertToMessage', () => {
+  it('should convert user message entry', () => {
+    const entry: JSONLMessageEntry = {
+      type: 'message',
+      id: 'msg-123',
+      parentId: null,
+      timestamp: '2026-02-15T05:12:28.460Z',
+      message: {
+        role: 'user',
+        content: [{ type: 'text', text: 'Hello Claude' }],
+        timestamp: 1771132348460,
+      },
+    };
+
+    const result = convertToMessage(entry);
+
+    expect(result).toEqual({
+      id: 'msg-123',
+      role: 'user',
+      content: 'Hello Claude',
+      timestamp: '2026-02-15T05:12:28.460Z',
+    });
+  });
+
+  it('should convert assistant message with tool calls', () => {
+    const entry: JSONLMessageEntry = {
+      type: 'message',
+      id: 'msg-456',
+      parentId: 'msg-123',
+      timestamp: '2026-02-15T05:12:31.294Z',
+      message: {
+        role: 'assistant',
+        content: [
+          { type: 'toolCall', id: 'toolu_123', name: 'exec', arguments: { command: 'ls -la' } },
+        ],
+        usage: {
+          input: 100,
+          output: 50,
+          totalTokens: 150,
+          cost: { total: 0.01 },
+        },
+      },
+    };
+
+    const result = convertToMessage(entry);
+
+    expect(result.id).toBe('msg-456');
+    expect(result.role).toBe('assistant');
+    expect(result.toolCalls).toHaveLength(1);
+    expect(result.toolCalls![0]).toEqual({
+      id: 'toolu_123',
+      name: 'exec',
+      arguments: { command: 'ls -la' },
+    });
+    expect(result.usage).toEqual({
+      inputTokens: 100,
+      outputTokens: 50,
+      totalTokens: 150,
+      cost: 0.01,
+    });
+  });
+
+  it('should convert toolResult to tool role', () => {
+    const entry: JSONLMessageEntry = {
+      type: 'message',
+      id: 'msg-789',
+      parentId: 'msg-456',
+      timestamp: '2026-02-15T05:12:31.325Z',
+      message: {
+        role: 'toolResult',
+        toolCallId: 'toolu_123',
+        toolName: 'exec',
+        content: [{ type: 'text', text: 'file1.txt\nfile2.txt' }],
+        isError: false,
+        details: { exitCode: 0 },
+      },
+    };
+
+    const result = convertToMessage(entry);
+
+    expect(result.id).toBe('msg-789');
+    expect(result.role).toBe('tool');
+    expect(result.content).toBe('file1.txt\nfile2.txt');
+    expect(result.toolCallId).toBe('toolu_123');
+    expect(result.toolName).toBe('exec');
+    expect(result.isError).toBe(false);
+  });
+
+  it('should handle tool result with error', () => {
+    const entry: JSONLMessageEntry = {
+      type: 'message',
+      id: 'msg-error',
+      parentId: 'msg-456',
+      timestamp: '2026-02-15T05:12:31.325Z',
+      message: {
+        role: 'toolResult',
+        toolCallId: 'toolu_123',
+        toolName: 'exec',
+        content: [{ type: 'text', text: 'Command failed' }],
+        isError: true,
+      },
+    };
+
+    const result = convertToMessage(entry);
+
+    expect(result.isError).toBe(true);
+  });
+
+  it('should not include toolCalls if empty', () => {
+    const entry: JSONLMessageEntry = {
+      type: 'message',
+      id: 'msg-no-tools',
+      parentId: null,
+      timestamp: '2026-02-15T05:12:28.460Z',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'text', text: 'Just text, no tools' }],
+      },
+    };
+
+    const result = convertToMessage(entry);
+
+    expect(result.toolCalls).toBeUndefined();
+  });
+});
+
+describe('GET /api/sessions/:sessionId', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should return session detail with messages', async () => {
+    const mockJSONL = [
+      '{"type":"session","version":3,"id":"test-session-id","timestamp":"2026-02-15T05:12:28.457Z","cwd":"/test"}',
+      '{"type":"model_change","id":"model1","parentId":null,"timestamp":"2026-02-15T05:12:28.457Z","provider":"anthropic","modelId":"claude-opus-4-5"}',
+      '{"type":"message","id":"msg1","parentId":"model1","timestamp":"2026-02-15T05:12:28.460Z","message":{"role":"user","content":[{"type":"text","text":"Hello"}]}}',
+      '{"type":"message","id":"msg2","parentId":"msg1","timestamp":"2026-02-15T05:12:31.294Z","message":{"role":"assistant","content":[{"type":"text","text":"Hi there!"}],"usage":{"input":10,"output":20,"totalTokens":30}}}',
+    ].join('\n');
+
+    mockReadFile.mockResolvedValue(mockJSONL);
+
+    const app = createApp();
+    const response = await request(app).get('/api/sessions/test-session-id');
+
+    expect(response.status).toBe(200);
+    
+    const body = response.body as SessionDetailResponse;
+    expect(body.sessionId).toBe('test-session-id');
+    expect(body.createdAt).toBe('2026-02-15T05:12:28.457Z');
+    expect(body.model).toBe('claude-opus-4-5');
+    expect(body.messageCount).toBe(2);
+    expect(body.messages).toHaveLength(2);
+    
+    expect(body.messages[0].role).toBe('user');
+    expect(body.messages[0].content).toBe('Hello');
+    
+    expect(body.messages[1].role).toBe('assistant');
+    expect(body.messages[1].content).toBe('Hi there!');
+    expect(body.messages[1].usage).toEqual({
+      inputTokens: 10,
+      outputTokens: 20,
+      totalTokens: 30,
+      cost: undefined,
+    });
+  });
+
+  it('should include tool calls and results in response', async () => {
+    const mockJSONL = [
+      '{"type":"session","version":3,"id":"tool-session","timestamp":"2026-02-15T05:00:00.000Z","cwd":"/test"}',
+      '{"type":"model_change","id":"model1","parentId":null,"timestamp":"2026-02-15T05:00:00.000Z","provider":"anthropic","modelId":"claude-sonnet-4-5"}',
+      '{"type":"message","id":"msg1","parentId":"model1","timestamp":"2026-02-15T05:00:01.000Z","message":{"role":"user","content":[{"type":"text","text":"Run ls"}]}}',
+      '{"type":"message","id":"msg2","parentId":"msg1","timestamp":"2026-02-15T05:00:02.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"toolu_abc","name":"exec","arguments":{"command":"ls"}}]}}',
+      '{"type":"message","id":"msg3","parentId":"msg2","timestamp":"2026-02-15T05:00:03.000Z","message":{"role":"toolResult","toolCallId":"toolu_abc","toolName":"exec","content":[{"type":"text","text":"file1.txt\\nfile2.txt"}],"isError":false}}',
+    ].join('\n');
+
+    mockReadFile.mockResolvedValue(mockJSONL);
+
+    const app = createApp();
+    const response = await request(app).get('/api/sessions/tool-session');
+
+    expect(response.status).toBe(200);
+    
+    const body = response.body as SessionDetailResponse;
+    expect(body.messages).toHaveLength(3);
+    
+    // Assistant message with tool call
+    const assistantMsg = body.messages[1];
+    expect(assistantMsg.role).toBe('assistant');
+    expect(assistantMsg.toolCalls).toHaveLength(1);
+    expect(assistantMsg.toolCalls![0].name).toBe('exec');
+    expect(assistantMsg.toolCalls![0].arguments).toEqual({ command: 'ls' });
+    
+    // Tool result
+    const toolMsg = body.messages[2];
+    expect(toolMsg.role).toBe('tool');
+    expect(toolMsg.toolCallId).toBe('toolu_abc');
+    expect(toolMsg.toolName).toBe('exec');
+    expect(toolMsg.isError).toBe(false);
+  });
+
+  it('should return 404 for missing session', async () => {
+    const error = new Error('ENOENT: no such file or directory') as NodeJS.ErrnoException;
+    error.code = 'ENOENT';
+    mockReadFile.mockRejectedValue(error);
+
+    const app = createApp();
+    const response = await request(app).get('/api/sessions/nonexistent-session');
+
+    expect(response.status).toBe(404);
+    expect(response.body.error).toBe('Session not found');
+    expect(response.body.sessionId).toBe('nonexistent-session');
+  });
+
+  it('should handle malformed JSONL lines gracefully', async () => {
+    const mockJSONL = [
+      '{"type":"session","version":3,"id":"malformed-test","timestamp":"2026-02-15T05:00:00.000Z","cwd":"/test"}',
+      '{"type":"model_change","id":"model1","parentId":null,"timestamp":"2026-02-15T05:00:00.000Z","provider":"anthropic","modelId":"claude-opus-4-5"}',
+      'this is not valid json',
+      '{"type":"message","id":"msg1","parentId":"model1","timestamp":"2026-02-15T05:00:01.000Z","message":{"role":"user","content":[{"type":"text","text":"Hello"}]}}',
+      '{"incomplete json',
+      '',
+      '{"type":"message","id":"msg2","parentId":"msg1","timestamp":"2026-02-15T05:00:02.000Z","message":{"role":"assistant","content":[{"type":"text","text":"World"}]}}',
+    ].join('\n');
+
+    mockReadFile.mockResolvedValue(mockJSONL);
+
+    const app = createApp();
+    const response = await request(app).get('/api/sessions/malformed-test');
+
+    expect(response.status).toBe(200);
+    
+    const body = response.body as SessionDetailResponse;
+    // Should still parse valid messages, skipping malformed lines
+    expect(body.sessionId).toBe('malformed-test');
+    expect(body.messageCount).toBe(2);
+    expect(body.messages[0].content).toBe('Hello');
+    expect(body.messages[1].content).toBe('World');
+  });
+
+  it('should return 500 for other errors', async () => {
+    mockReadFile.mockRejectedValue(new Error('Permission denied'));
+
+    const app = createApp();
+    const response = await request(app).get('/api/sessions/error-session');
+
+    expect(response.status).toBe(500);
+    expect(response.body.error).toBe('Failed to fetch session detail');
+    expect(response.body.message).toBe('Permission denied');
+  });
+
+  it('should handle empty session file', async () => {
+    mockReadFile.mockResolvedValue('');
+
+    const app = createApp();
+    const response = await request(app).get('/api/sessions/empty-session');
+
+    expect(response.status).toBe(200);
+    
+    const body = response.body as SessionDetailResponse;
+    expect(body.sessionId).toBe('empty-session');
+    expect(body.messages).toEqual([]);
+    expect(body.messageCount).toBe(0);
   });
 });
