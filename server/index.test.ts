@@ -12,6 +12,8 @@ import {
   extractToolCalls,
   convertToMessage,
   getSessionFilePath,
+  scanAgentDirectories,
+  getAgentsBasePath,
   type RawSession,
   type NormalizedSession,
   type JSONLMessageEntry,
@@ -29,17 +31,21 @@ vi.mock('child_process', () => ({
 // Mock fs/promises
 vi.mock('fs/promises', () => ({
   readFile: vi.fn(),
+  readdir: vi.fn(),
+  stat: vi.fn(),
 }));
 
 import { exec } from 'child_process';
-import { readFile } from 'fs/promises';
+import { readFile, readdir, stat } from 'fs/promises';
 
 const mockReadFile = vi.mocked(readFile);
+const mockReaddir = vi.mocked(readdir);
+const mockStat = vi.mocked(stat);
 
 const mockExec = vi.mocked(exec);
 
 describe('normalizeSession', () => {
-  it('should convert raw session to normalized format', () => {
+  it('should convert raw session to normalized format with default agent', () => {
     const raw: RawSession = {
       key: 'agent:main:test',
       kind: 'direct',
@@ -71,7 +77,28 @@ describe('normalizeSession', () => {
       systemSent: true,
       ageMs: 506743,
       kind: 'direct',
+      agentName: 'main',
     });
+  });
+
+  it('should include custom agent name when provided', () => {
+    const raw: RawSession = {
+      key: 'test-key',
+      kind: 'direct',
+      updatedAt: Date.now(),
+      ageMs: 1000,
+      sessionId: 'test-123',
+      systemSent: true,
+      abortedLastRun: false,
+      inputTokens: 10,
+      outputTokens: 20,
+      totalTokens: 30,
+      model: 'claude-sonnet-4-5',
+      contextTokens: 100000,
+    };
+
+    const normalized = normalizeSession(raw, 'feature-dev_developer');
+    expect(normalized.agentName).toBe('feature-dev_developer');
   });
 
   it('should default abortedLastRun to false if undefined', () => {
@@ -131,6 +158,9 @@ describe('GET /api/health', () => {
 describe('GET /api/sessions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Mock scanAgentDirectories to return a list of agents
+    mockReaddir.mockResolvedValue(['main'] as unknown as Awaited<ReturnType<typeof readdir>>);
+    mockStat.mockResolvedValue({ isDirectory: () => true } as Awaited<ReturnType<typeof stat>>);
   });
 
   afterEach(() => {
@@ -181,6 +211,7 @@ describe('GET /api/sessions', () => {
     expect(session.model).toBe('claude-sonnet-4-5');
     expect(session.totalTokens).toBe(600);
     expect(session.updatedAt).toBe(new Date(1771301684407).toISOString());
+    expect(session.agentName).toBe('main');
   });
 
   it('should accept custom active minutes parameter', async () => {
@@ -207,7 +238,7 @@ describe('GET /api/sessions', () => {
     expect(Array.isArray(response.body)).toBe(true);
   });
 
-  it('should return 500 on exec error', async () => {
+  it('should return empty array when agent exec fails (gracefully handles per-agent errors)', async () => {
     mockExec.mockImplementation((_cmd, callback) => {
       (callback as (error: Error | null, result: { stdout: string; stderr: string } | undefined) => void)(
         new Error('Command failed'),
@@ -219,11 +250,12 @@ describe('GET /api/sessions', () => {
     const app = createApp();
     const response = await request(app).get('/api/sessions');
 
-    expect(response.status).toBe(500);
-    expect(response.body.error).toBe('Failed to fetch sessions');
+    // Individual agent errors are caught and return empty array
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([]);
   });
 
-  it('should return 500 on invalid JSON', async () => {
+  it('should return empty array when agent returns invalid JSON (gracefully handles per-agent errors)', async () => {
     mockExec.mockImplementation((_cmd, callback) => {
       (callback as (error: Error | null, result: { stdout: string; stderr: string }) => void)(
         null,
@@ -231,6 +263,18 @@ describe('GET /api/sessions', () => {
       );
       return {} as ReturnType<typeof exec>;
     });
+
+    const app = createApp();
+    const response = await request(app).get('/api/sessions');
+
+    // Individual agent errors are caught and return empty array
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([]);
+  });
+
+  it('should return 500 when scanAgentDirectories fails', async () => {
+    // Override the readdir mock to throw an error (not ENOENT which falls back to ['main'])
+    mockReaddir.mockRejectedValue(new Error('Permission denied'));
 
     const app = createApp();
     const response = await request(app).get('/api/sessions');
@@ -343,11 +387,79 @@ describe('CORS', () => {
 // Session Detail Tests
 // ============================================================================
 
+describe('getAgentsBasePath', () => {
+  it('should return the correct agents base path', () => {
+    const expectedPath = join(homedir(), '.openclaw', 'agents');
+    expect(getAgentsBasePath()).toBe(expectedPath);
+  });
+});
+
+describe('scanAgentDirectories', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('should return list of agent directories', async () => {
+    mockReaddir.mockResolvedValue(['main', 'feature-dev_developer', 'bug-fix_fixer'] as unknown as Awaited<ReturnType<typeof readdir>>);
+    mockStat.mockResolvedValue({ isDirectory: () => true } as Awaited<ReturnType<typeof stat>>);
+
+    const agents = await scanAgentDirectories();
+    
+    expect(agents).toEqual(['main', 'feature-dev_developer', 'bug-fix_fixer']);
+  });
+
+  it('should skip hidden files like .DS_Store', async () => {
+    mockReaddir.mockResolvedValue(['.DS_Store', 'main', '.hidden'] as unknown as Awaited<ReturnType<typeof readdir>>);
+    mockStat.mockResolvedValue({ isDirectory: () => true } as Awaited<ReturnType<typeof stat>>);
+
+    const agents = await scanAgentDirectories();
+    
+    expect(agents).toEqual(['main']);
+    expect(agents).not.toContain('.DS_Store');
+    expect(agents).not.toContain('.hidden');
+  });
+
+  it('should only include directories, not files', async () => {
+    mockReaddir.mockResolvedValue(['main', 'some-file.txt', 'another-agent'] as unknown as Awaited<ReturnType<typeof readdir>>);
+    mockStat
+      .mockResolvedValueOnce({ isDirectory: () => true } as Awaited<ReturnType<typeof stat>>)
+      .mockResolvedValueOnce({ isDirectory: () => false } as Awaited<ReturnType<typeof stat>>)
+      .mockResolvedValueOnce({ isDirectory: () => true } as Awaited<ReturnType<typeof stat>>);
+
+    const agents = await scanAgentDirectories();
+    
+    expect(agents).toEqual(['main', 'another-agent']);
+  });
+
+  it('should return ["main"] as fallback when agents directory does not exist', async () => {
+    const error = new Error('ENOENT') as NodeJS.ErrnoException;
+    error.code = 'ENOENT';
+    mockReaddir.mockRejectedValue(error);
+
+    const agents = await scanAgentDirectories();
+    
+    expect(agents).toEqual(['main']);
+  });
+
+  it('should throw other errors', async () => {
+    const error = new Error('Permission denied');
+    mockReaddir.mockRejectedValue(error);
+
+    await expect(scanAgentDirectories()).rejects.toThrow('Permission denied');
+  });
+});
+
 describe('getSessionFilePath', () => {
-  it('should return correct path for session JSONL file', () => {
+  it('should return correct path for session JSONL file with default agent', () => {
     const sessionId = 'abc123-def456';
     const expectedPath = join(homedir(), '.openclaw', 'agents', 'main', 'sessions', 'abc123-def456.jsonl');
     expect(getSessionFilePath(sessionId)).toBe(expectedPath);
+  });
+
+  it('should return correct path for session JSONL file with custom agent', () => {
+    const sessionId = 'abc123-def456';
+    const expectedPath = join(homedir(), '.openclaw', 'agents', 'feature-dev_developer', 'sessions', 'abc123-def456.jsonl');
+    expect(getSessionFilePath(sessionId, 'feature-dev_developer')).toBe(expectedPath);
   });
 });
 
@@ -606,6 +718,7 @@ describe('GET /api/sessions/:sessionId', () => {
     expect(body.model).toBe('claude-opus-4-5');
     expect(body.messageCount).toBe(2);
     expect(body.messages).toHaveLength(2);
+    expect(body.agentName).toBe('main');
     
     expect(body.messages[0].role).toBe('user');
     expect(body.messages[0].content).toBe('Hello');
@@ -618,6 +731,28 @@ describe('GET /api/sessions/:sessionId', () => {
       totalTokens: 30,
       cost: undefined,
     });
+  });
+
+  it('should accept agent query parameter', async () => {
+    const mockJSONL = [
+      '{"type":"session","version":3,"id":"custom-agent-session","timestamp":"2026-02-15T05:12:28.457Z","cwd":"/test"}',
+      '{"type":"model_change","id":"model1","parentId":null,"timestamp":"2026-02-15T05:12:28.457Z","provider":"anthropic","modelId":"claude-sonnet-4-5"}',
+    ].join('\n');
+
+    mockReadFile.mockResolvedValue(mockJSONL);
+
+    const app = createApp();
+    const response = await request(app).get('/api/sessions/custom-agent-session?agent=feature-dev_developer');
+
+    expect(response.status).toBe(200);
+    
+    const body = response.body as SessionDetailResponse;
+    expect(body.sessionId).toBe('custom-agent-session');
+    expect(body.agentName).toBe('feature-dev_developer');
+    
+    // Verify the correct path was used
+    const expectedPath = join(homedir(), '.openclaw', 'agents', 'feature-dev_developer', 'sessions', 'custom-agent-session.jsonl');
+    expect(mockReadFile).toHaveBeenCalledWith(expectedPath, 'utf-8');
   });
 
   it('should include tool calls and results in response', async () => {

@@ -33,6 +33,7 @@ export interface SessionDetailResponse {
   model: string;
   messages: ParsedMessage[];
   messageCount: number;
+  agentName: string;
 }
 
 /**
@@ -48,7 +49,8 @@ export function isSessionDetailResponse(value: unknown): value is SessionDetailR
     typeof obj.createdAt === 'string' &&
     typeof obj.model === 'string' &&
     Array.isArray(obj.messages) &&
-    typeof obj.messageCount === 'number'
+    typeof obj.messageCount === 'number' &&
+    typeof obj.agentName === 'string'
   );
 }
 

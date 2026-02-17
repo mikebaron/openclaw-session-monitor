@@ -17,6 +17,7 @@ const mockSessionResponse: SessionListResponse = {
       contextTokens: 1200,
       abortedLastRun: false,
       systemSent: true,
+      agentName: 'main',
     },
     {
       key: 'session-2',
@@ -29,6 +30,7 @@ const mockSessionResponse: SessionListResponse = {
       contextTokens: 2500,
       abortedLastRun: false,
       systemSent: true,
+      agentName: 'feature-dev_developer',
     },
   ],
   count: 2,
@@ -363,6 +365,7 @@ describe('useSessions', () => {
           contextTokens: 400,
           abortedLastRun: false,
           systemSent: true,
+          agentName: 'bug-fix_fixer',
         },
       ],
       count: 3,

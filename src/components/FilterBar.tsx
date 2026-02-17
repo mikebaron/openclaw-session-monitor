@@ -23,10 +23,12 @@ export const SORT_OPTIONS = [
 
 export type ModelFilter = typeof MODEL_OPTIONS[number]['value'];
 export type SortOption = typeof SORT_OPTIONS[number]['value'];
+export type AgentFilter = string; // Dynamic based on available agents
 
 export interface FilterState {
   model: ModelFilter;
   sort: SortOption;
+  agent: AgentFilter;
 }
 
 export interface FilterBarProps {
@@ -36,6 +38,8 @@ export interface FilterBarProps {
   onFilterChange: (newState: FilterState) => void;
   /** Optional: disable URL param syncing */
   disableUrlSync?: boolean;
+  /** List of available agents (extracted from sessions) */
+  availableAgents?: string[];
 }
 
 /**
@@ -44,7 +48,21 @@ export interface FilterBarProps {
 export const DEFAULT_FILTER_STATE: FilterState = {
   model: 'all',
   sort: 'recent',
+  agent: 'all',
 };
+
+/**
+ * Extract unique agent names from sessions
+ */
+export function extractAgentsFromSessions(sessions: Session[]): string[] {
+  const agents = new Set<string>();
+  for (const session of sessions) {
+    if (session.agentName) {
+      agents.add(session.agentName);
+    }
+  }
+  return Array.from(agents).sort();
+}
 
 /**
  * Parse filter state from URL search params
@@ -52,6 +70,7 @@ export const DEFAULT_FILTER_STATE: FilterState = {
 export function parseFiltersFromUrl(searchParams: URLSearchParams): FilterState {
   const modelParam = searchParams.get('model');
   const sortParam = searchParams.get('sort');
+  const agentParam = searchParams.get('agent');
 
   // Validate model param
   const validModels = MODEL_OPTIONS.map(o => o.value);
@@ -65,7 +84,10 @@ export function parseFiltersFromUrl(searchParams: URLSearchParams): FilterState 
     ? (sortParam as SortOption) 
     : DEFAULT_FILTER_STATE.sort;
 
-  return { model, sort };
+  // Agent param - accept any string (will be validated against available agents in UI)
+  const agent = agentParam || DEFAULT_FILTER_STATE.agent;
+
+  return { model, sort, agent };
 }
 
 /**
@@ -80,6 +102,9 @@ export function serializeFiltersToUrl(state: FilterState): URLSearchParams {
   }
   if (state.sort !== DEFAULT_FILTER_STATE.sort) {
     params.set('sort', state.sort);
+  }
+  if (state.agent !== DEFAULT_FILTER_STATE.agent) {
+    params.set('agent', state.agent);
   }
   
   return params;
@@ -115,6 +140,17 @@ export function filterSessionsByModel(sessions: Session[], model: ModelFilter): 
 }
 
 /**
+ * Filter sessions by agent
+ */
+export function filterSessionsByAgent(sessions: Session[], agent: AgentFilter): Session[] {
+  if (agent === 'all') {
+    return sessions;
+  }
+  
+  return sessions.filter(session => session.agentName === agent);
+}
+
+/**
  * Sort sessions by the given criteria
  */
 export function sortSessions(sessions: Session[], sortOption: SortOption): Session[] {
@@ -140,17 +176,18 @@ export function sortSessions(sessions: Session[], sortOption: SortOption): Sessi
 }
 
 /**
- * Apply both filter and sort to sessions
+ * Apply all filters and sort to sessions
  */
 export function applyFilters(sessions: Session[], filterState: FilterState): Session[] {
-  const filtered = filterSessionsByModel(sessions, filterState.model);
+  let filtered = filterSessionsByModel(sessions, filterState.model);
+  filtered = filterSessionsByAgent(filtered, filterState.agent);
   return sortSessions(filtered, filterState.sort);
 }
 
 /**
  * FilterBar component for filtering and sorting sessions
  */
-export function FilterBar({ filterState, onFilterChange, disableUrlSync = false }: FilterBarProps) {
+export function FilterBar({ filterState, onFilterChange, disableUrlSync = false, availableAgents = [] }: FilterBarProps) {
   // Sync filter state to URL (only if not disabled)
   useEffect(() => {
     if (disableUrlSync) return;
@@ -180,6 +217,11 @@ export function FilterBar({ filterState, onFilterChange, disableUrlSync = false 
     onFilterChange({ ...filterState, sort });
   }, [filterState, onFilterChange]);
 
+  const handleAgentChange = useCallback((event: React.ChangeEvent<HTMLSelectElement>) => {
+    const agent = event.target.value as AgentFilter;
+    onFilterChange({ ...filterState, agent });
+  }, [filterState, onFilterChange]);
+
   // Memoize label lookups
   const modelLabel = useMemo(() => 
     MODEL_OPTIONS.find(o => o.value === filterState.model)?.label || 'All Models',
@@ -191,11 +233,41 @@ export function FilterBar({ filterState, onFilterChange, disableUrlSync = false 
     [filterState.sort]
   );
 
+  const agentLabel = useMemo(() =>
+    filterState.agent === 'all' ? 'All Agents' : filterState.agent,
+    [filterState.agent]
+  );
+
   return (
     <div 
       className="flex flex-col sm:flex-row gap-4 mb-6 p-4 bg-slate-800/50 rounded-lg border border-slate-700"
       data-testid="filter-bar"
     >
+      {/* Agent Filter */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
+        <label 
+          htmlFor="agent-filter" 
+          className="text-sm font-medium text-gray-400"
+        >
+          Agent:
+        </label>
+        <select
+          id="agent-filter"
+          data-testid="agent-filter"
+          value={filterState.agent}
+          onChange={handleAgentChange}
+          aria-label={`Filter by agent: ${agentLabel}`}
+          className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-md text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer min-w-[150px]"
+        >
+          <option value="all">All Agents</option>
+          {availableAgents.map(agent => (
+            <option key={agent} value={agent}>
+              {agent}
+            </option>
+          ))}
+        </select>
+      </div>
+
       {/* Model Filter */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
         <label 

@@ -25,6 +25,7 @@ describe('useSessionDetail', () => {
     createdAt: '2026-02-16T20:00:00.000Z',
     model: 'claude-sonnet-4-5',
     messageCount: 3,
+    agentName: 'main',
     messages: [
       {
         id: 'msg-1',
@@ -305,6 +306,7 @@ describe('isSessionDetailResponse type guard', () => {
       model: 'claude-sonnet-4-5',
       messageCount: 0,
       messages: [],
+      agentName: 'main',
     };
     expect(isSessionDetailResponse(valid)).toBe(true);
   });
@@ -315,6 +317,7 @@ describe('isSessionDetailResponse type guard', () => {
       createdAt: '2026-02-16T20:00:00.000Z',
       model: 'claude-sonnet-4-5',
       messageCount: 1,
+      agentName: 'feature-dev_developer',
       messages: [
         {
           id: 'msg-1',
@@ -341,6 +344,7 @@ describe('isSessionDetailResponse type guard', () => {
       model: 'claude-sonnet-4-5',
       messageCount: 0,
       messages: [],
+      agentName: 'main',
     };
     expect(isSessionDetailResponse(invalid)).toBe(false);
   });
@@ -349,6 +353,18 @@ describe('isSessionDetailResponse type guard', () => {
     const invalid = {
       sessionId: 'test',
       createdAt: '2026-02-16T20:00:00.000Z',
+      messageCount: 0,
+      messages: [],
+      agentName: 'main',
+    };
+    expect(isSessionDetailResponse(invalid)).toBe(false);
+  });
+
+  it('should return false for missing agentName', () => {
+    const invalid = {
+      sessionId: 'test',
+      createdAt: '2026-02-16T20:00:00.000Z',
+      model: 'claude-sonnet-4-5',
       messageCount: 0,
       messages: [],
     };
@@ -362,6 +378,7 @@ describe('isSessionDetailResponse type guard', () => {
       model: 'claude-sonnet-4-5',
       messageCount: 0,
       messages: 'not-an-array',
+      agentName: 'main',
     };
     expect(isSessionDetailResponse(invalid)).toBe(false);
   });
@@ -373,6 +390,7 @@ describe('isSessionDetailResponse type guard', () => {
       model: 'claude-sonnet-4-5',
       messageCount: 'zero',
       messages: [],
+      agentName: 'main',
     };
     expect(isSessionDetailResponse(invalid)).toBe(false);
   });

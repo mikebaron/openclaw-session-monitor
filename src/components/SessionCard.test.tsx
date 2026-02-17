@@ -22,6 +22,7 @@ function createMockSession(overrides: Partial<Session> = {}): Session {
     contextTokens: 25000,
     abortedLastRun: false,
     systemSent: true,
+    agentName: 'main',
     ...overrides,
   };
 }
@@ -82,6 +83,23 @@ describe('SessionCard', () => {
       render(<SessionCard session={session} />);
       
       expect(screen.getByTestId('last-update').textContent).toBe('5m ago');
+    });
+
+    it('displays agent name badge', () => {
+      const session = createMockSession({ agentName: 'main' });
+      render(<SessionCard session={session} />);
+      
+      const badge = screen.getByTestId('agent-badge');
+      expect(badge).toBeInTheDocument();
+      expect(badge.textContent).toBe('main');
+    });
+
+    it('displays different agent names correctly', () => {
+      const session = createMockSession({ agentName: 'feature-dev_developer' });
+      render(<SessionCard session={session} />);
+      
+      const badge = screen.getByTestId('agent-badge');
+      expect(badge.textContent).toBe('feature-dev_developer');
     });
   });
 

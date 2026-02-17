@@ -44,6 +44,7 @@ describe('Session Types', () => {
     contextTokens: 1200,
     abortedLastRun: false,
     systemSent: true,
+    agentName: 'main',
   };
 
   const validSessionListResponse: SessionListResponse = {
@@ -200,6 +201,19 @@ describe('Session Types', () => {
       })).toBe(false);
     });
 
+    it('returns false for missing agentName', () => {
+      const sessionWithoutAgent = { ...validSession };
+      delete (sessionWithoutAgent as Record<string, unknown>).agentName;
+      expect(isSession(sessionWithoutAgent)).toBe(false);
+    });
+
+    it('returns false for wrong agentName type', () => {
+      expect(isSession({
+        ...validSession,
+        agentName: 123,
+      })).toBe(false);
+    });
+
     it('returns false for empty object', () => {
       expect(isSession({})).toBe(false);
     });
@@ -270,6 +284,7 @@ describe('Type exports', () => {
       contextTokens: 80,
       abortedLastRun: false,
       systemSent: true,
+      agentName: 'main',
     };
     expect(session.key).toBe('test');
   });

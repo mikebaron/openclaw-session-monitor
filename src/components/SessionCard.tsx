@@ -197,6 +197,16 @@ export function SessionCard({ session, onClick }: SessionCardProps) {
         {session.model}
       </div>
 
+      {/* Agent badge */}
+      <div 
+        className="mb-2"
+        data-testid="agent-badge"
+      >
+        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-700 text-slate-300 border border-slate-600">
+          {session.agentName}
+        </span>
+      </div>
+
       {/* Token count and time */}
       <div className="flex justify-between items-center text-sm text-gray-400">
         <span data-testid="token-count" title={`${session.totalTokens.toLocaleString()} tokens`}>

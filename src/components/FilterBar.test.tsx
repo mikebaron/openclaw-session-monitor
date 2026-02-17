@@ -8,8 +8,10 @@ import {
   parseFiltersFromUrl,
   serializeFiltersToUrl,
   filterSessionsByModel,
+  filterSessionsByAgent,
   sortSessions,
   applyFilters,
+  extractAgentsFromSessions,
 } from './FilterBar';
 import { type Session } from '@/types/session';
 
@@ -26,6 +28,7 @@ function createMockSession(overrides: Partial<Session> = {}): Session {
     contextTokens: 800,
     abortedLastRun: false,
     systemSent: true,
+    agentName: 'main',
     ...overrides,
   };
 }
@@ -101,8 +104,37 @@ describe('FilterBar', () => {
           disableUrlSync 
         />
       );
+      expect(screen.getByText('Agent:')).toBeInTheDocument();
       expect(screen.getByText('Model:')).toBeInTheDocument();
       expect(screen.getByText('Sort by:')).toBeInTheDocument();
+    });
+
+    it('renders agent dropdown', () => {
+      render(
+        <FilterBar 
+          filterState={DEFAULT_FILTER_STATE} 
+          onFilterChange={() => {}} 
+          disableUrlSync 
+        />
+      );
+      expect(screen.getByTestId('agent-filter')).toBeInTheDocument();
+    });
+
+    it('renders available agents as options', () => {
+      const agents = ['main', 'feature-dev_developer', 'bug-fix_fixer'];
+      render(
+        <FilterBar 
+          filterState={DEFAULT_FILTER_STATE} 
+          onFilterChange={() => {}} 
+          disableUrlSync
+          availableAgents={agents}
+        />
+      );
+      const agentSelect = screen.getByTestId('agent-filter');
+      expect(agentSelect).toContainHTML('All Agents');
+      expect(agentSelect).toContainHTML('main');
+      expect(agentSelect).toContainHTML('feature-dev_developer');
+      expect(agentSelect).toContainHTML('bug-fix_fixer');
     });
   });
 
@@ -110,7 +142,7 @@ describe('FilterBar', () => {
     it('displays current model filter value', () => {
       render(
         <FilterBar 
-          filterState={{ model: 'claude-opus', sort: 'recent' }} 
+          filterState={{ model: 'claude-opus', sort: 'recent', agent: 'all' }} 
           onFilterChange={() => {}} 
           disableUrlSync 
         />
@@ -122,7 +154,7 @@ describe('FilterBar', () => {
     it('displays current sort value', () => {
       render(
         <FilterBar 
-          filterState={{ model: 'all', sort: 'tokens' }} 
+          filterState={{ model: 'all', sort: 'tokens', agent: 'all' }} 
           onFilterChange={() => {}} 
           disableUrlSync 
         />
@@ -149,6 +181,7 @@ describe('FilterBar', () => {
       expect(onFilterChange).toHaveBeenCalledWith({
         model: 'claude-opus',
         sort: 'recent',
+        agent: 'all',
       });
     });
 
@@ -168,6 +201,7 @@ describe('FilterBar', () => {
       expect(onFilterChange).toHaveBeenCalledWith({
         model: 'all',
         sort: 'alphabetical',
+        agent: 'all',
       });
     });
 
@@ -175,7 +209,7 @@ describe('FilterBar', () => {
       const onFilterChange = vi.fn();
       render(
         <FilterBar 
-          filterState={{ model: 'claude-sonnet', sort: 'tokens' }} 
+          filterState={{ model: 'claude-sonnet', sort: 'tokens', agent: 'all' }} 
           onFilterChange={onFilterChange} 
           disableUrlSync 
         />
@@ -187,11 +221,46 @@ describe('FilterBar', () => {
       expect(onFilterChange).toHaveBeenCalledWith({
         model: 'gpt-codex',
         sort: 'tokens', // Preserved
+        agent: 'all', // Preserved
+      });
+    });
+
+    it('calls onFilterChange when agent is changed', () => {
+      const onFilterChange = vi.fn();
+      render(
+        <FilterBar 
+          filterState={DEFAULT_FILTER_STATE} 
+          onFilterChange={onFilterChange} 
+          disableUrlSync
+          availableAgents={['main', 'feature-dev_developer']}
+        />
+      );
+      
+      const agentSelect = screen.getByTestId('agent-filter');
+      fireEvent.change(agentSelect, { target: { value: 'feature-dev_developer' } });
+      
+      expect(onFilterChange).toHaveBeenCalledWith({
+        model: 'all',
+        sort: 'recent',
+        agent: 'feature-dev_developer',
       });
     });
   });
 
   describe('Accessibility', () => {
+    it('has accessible labels for agent filter', () => {
+      render(
+        <FilterBar 
+          filterState={DEFAULT_FILTER_STATE} 
+          onFilterChange={() => {}} 
+          disableUrlSync 
+        />
+      );
+      const agentSelect = screen.getByTestId('agent-filter');
+      expect(agentSelect).toHaveAttribute('aria-label');
+      expect(agentSelect.getAttribute('aria-label')).toContain('agent');
+    });
+
     it('has accessible labels for model filter', () => {
       render(
         <FilterBar 
@@ -226,6 +295,7 @@ describe('FilterBar', () => {
           disableUrlSync 
         />
       );
+      expect(screen.getByLabelText(/Filter by agent/i)).toBeInTheDocument();
       expect(screen.getByLabelText(/Filter by model/i)).toBeInTheDocument();
       expect(screen.getByLabelText(/Sort by/i)).toBeInTheDocument();
     });
@@ -251,10 +321,16 @@ describe('parseFiltersFromUrl', () => {
     expect(result.sort).toBe('tokens');
   });
 
-  it('parses both params together', () => {
-    const params = new URLSearchParams('model=llama&sort=alphabetical');
+  it('parses valid agent param', () => {
+    const params = new URLSearchParams('agent=feature-dev_developer');
     const result = parseFiltersFromUrl(params);
-    expect(result).toEqual({ model: 'llama', sort: 'alphabetical' });
+    expect(result.agent).toBe('feature-dev_developer');
+  });
+
+  it('parses all params together', () => {
+    const params = new URLSearchParams('model=llama&sort=alphabetical&agent=main');
+    const result = parseFiltersFromUrl(params);
+    expect(result).toEqual({ model: 'llama', sort: 'alphabetical', agent: 'main' });
   });
 
   it('returns default for invalid model param', () => {
@@ -274,6 +350,7 @@ describe('parseFiltersFromUrl', () => {
     const result = parseFiltersFromUrl(params);
     expect(result.model).toBe('claude-sonnet');
     expect(result.sort).toBe('recent');
+    expect(result.agent).toBe('all');
   });
 });
 
@@ -284,21 +361,90 @@ describe('serializeFiltersToUrl', () => {
   });
 
   it('includes model param when not default', () => {
-    const params = serializeFiltersToUrl({ model: 'claude-opus', sort: 'recent' });
+    const params = serializeFiltersToUrl({ model: 'claude-opus', sort: 'recent', agent: 'all' });
     expect(params.get('model')).toBe('claude-opus');
     expect(params.has('sort')).toBe(false);
+    expect(params.has('agent')).toBe(false);
   });
 
   it('includes sort param when not default', () => {
-    const params = serializeFiltersToUrl({ model: 'all', sort: 'tokens' });
+    const params = serializeFiltersToUrl({ model: 'all', sort: 'tokens', agent: 'all' });
     expect(params.has('model')).toBe(false);
     expect(params.get('sort')).toBe('tokens');
+    expect(params.has('agent')).toBe(false);
   });
 
-  it('includes both params when both are non-default', () => {
-    const params = serializeFiltersToUrl({ model: 'gpt-codex', sort: 'alphabetical' });
+  it('includes agent param when not default', () => {
+    const params = serializeFiltersToUrl({ model: 'all', sort: 'recent', agent: 'feature-dev_developer' });
+    expect(params.has('model')).toBe(false);
+    expect(params.has('sort')).toBe(false);
+    expect(params.get('agent')).toBe('feature-dev_developer');
+  });
+
+  it('includes all params when all are non-default', () => {
+    const params = serializeFiltersToUrl({ model: 'gpt-codex', sort: 'alphabetical', agent: 'main' });
     expect(params.get('model')).toBe('gpt-codex');
     expect(params.get('sort')).toBe('alphabetical');
+    expect(params.get('agent')).toBe('main');
+  });
+});
+
+describe('extractAgentsFromSessions', () => {
+  it('extracts unique agent names from sessions', () => {
+    const sessions = [
+      createMockSession({ agentName: 'main' }),
+      createMockSession({ agentName: 'feature-dev_developer' }),
+      createMockSession({ agentName: 'main' }),
+      createMockSession({ agentName: 'bug-fix_fixer' }),
+    ];
+    const agents = extractAgentsFromSessions(sessions);
+    expect(agents).toEqual(['bug-fix_fixer', 'feature-dev_developer', 'main']);
+  });
+
+  it('returns empty array for empty sessions', () => {
+    const agents = extractAgentsFromSessions([]);
+    expect(agents).toEqual([]);
+  });
+
+  it('returns sorted list', () => {
+    const sessions = [
+      createMockSession({ agentName: 'zulu' }),
+      createMockSession({ agentName: 'alpha' }),
+      createMockSession({ agentName: 'main' }),
+    ];
+    const agents = extractAgentsFromSessions(sessions);
+    expect(agents).toEqual(['alpha', 'main', 'zulu']);
+  });
+});
+
+describe('filterSessionsByAgent', () => {
+  const sessions = [
+    createMockSession({ key: 'session-1', agentName: 'main' }),
+    createMockSession({ key: 'session-2', agentName: 'feature-dev_developer' }),
+    createMockSession({ key: 'session-3', agentName: 'main' }),
+    createMockSession({ key: 'session-4', agentName: 'bug-fix_fixer' }),
+  ];
+
+  it('returns all sessions when filter is "all"', () => {
+    const result = filterSessionsByAgent(sessions, 'all');
+    expect(result).toHaveLength(4);
+  });
+
+  it('filters to main agent sessions', () => {
+    const result = filterSessionsByAgent(sessions, 'main');
+    expect(result).toHaveLength(2);
+    expect(result.every(s => s.agentName === 'main')).toBe(true);
+  });
+
+  it('filters to feature-dev_developer sessions', () => {
+    const result = filterSessionsByAgent(sessions, 'feature-dev_developer');
+    expect(result).toHaveLength(1);
+    expect(result[0].agentName).toBe('feature-dev_developer');
+  });
+
+  it('returns empty array when no sessions match', () => {
+    const result = filterSessionsByAgent(sessions, 'nonexistent-agent');
+    expect(result).toHaveLength(0);
   });
 });
 
@@ -417,43 +563,59 @@ describe('applyFilters', () => {
       key: 'zulu-sonnet', 
       model: 'claude-sonnet-4-5', 
       totalTokens: 500, 
-      updatedAt: '2026-02-17T10:00:00Z' 
+      updatedAt: '2026-02-17T10:00:00Z',
+      agentName: 'main',
     }),
     createMockSession({ 
       key: 'alpha-opus', 
       model: 'claude-opus-4-5', 
       totalTokens: 2000, 
-      updatedAt: '2026-02-17T14:00:00Z' 
+      updatedAt: '2026-02-17T14:00:00Z',
+      agentName: 'feature-dev_developer',
     }),
     createMockSession({ 
       key: 'mike-sonnet', 
       model: 'claude-sonnet-4-5', 
       totalTokens: 1000, 
-      updatedAt: '2026-02-17T12:00:00Z' 
+      updatedAt: '2026-02-17T12:00:00Z',
+      agentName: 'main',
     }),
   ];
 
-  it('applies filter then sort', () => {
-    const result = applyFilters(sessions, { model: 'claude-sonnet', sort: 'alphabetical' });
+  it('applies model filter then sort', () => {
+    const result = applyFilters(sessions, { model: 'claude-sonnet', sort: 'alphabetical', agent: 'all' });
     expect(result).toHaveLength(2);
     expect(result.map(s => s.key)).toEqual(['mike-sonnet', 'zulu-sonnet']);
   });
 
-  it('applies all filter with recent sort', () => {
-    const result = applyFilters(sessions, { model: 'all', sort: 'recent' });
+  it('applies all filters with recent sort', () => {
+    const result = applyFilters(sessions, { model: 'all', sort: 'recent', agent: 'all' });
     expect(result).toHaveLength(3);
     expect(result[0].key).toBe('alpha-opus'); // Most recent
   });
 
-  it('applies filter with tokens sort', () => {
-    const result = applyFilters(sessions, { model: 'claude-sonnet', sort: 'tokens' });
+  it('applies model filter with tokens sort', () => {
+    const result = applyFilters(sessions, { model: 'claude-sonnet', sort: 'tokens', agent: 'all' });
     expect(result).toHaveLength(2);
     expect(result[0].key).toBe('mike-sonnet'); // Most tokens among sonnet sessions
   });
 
-  it('returns empty when filter matches nothing', () => {
-    const result = applyFilters(sessions, { model: 'gpt-codex', sort: 'recent' });
+  it('returns empty when model filter matches nothing', () => {
+    const result = applyFilters(sessions, { model: 'gpt-codex', sort: 'recent', agent: 'all' });
     expect(result).toHaveLength(0);
+  });
+
+  it('applies agent filter', () => {
+    const result = applyFilters(sessions, { model: 'all', sort: 'recent', agent: 'main' });
+    expect(result).toHaveLength(2);
+    expect(result.every(s => s.agentName === 'main')).toBe(true);
+  });
+
+  it('combines model and agent filters', () => {
+    const result = applyFilters(sessions, { model: 'claude-sonnet', sort: 'alphabetical', agent: 'main' });
+    expect(result).toHaveLength(2);
+    expect(result.every(s => s.agentName === 'main')).toBe(true);
+    expect(result.every(s => s.model.includes('sonnet'))).toBe(true);
   });
 });
 
@@ -497,7 +659,7 @@ describe('URL Sync', () => {
   it('updates URL when filter state changes', () => {
     render(
       <FilterBar 
-        filterState={{ model: 'claude-opus', sort: 'tokens' }} 
+        filterState={{ model: 'claude-opus', sort: 'tokens', agent: 'feature-dev_developer' }} 
         onFilterChange={() => {}} 
       />
     );
@@ -506,12 +668,13 @@ describe('URL Sync', () => {
     const call = (window.history.replaceState as ReturnType<typeof vi.fn>).mock.calls[0];
     expect(call[2]).toContain('model=claude-opus');
     expect(call[2]).toContain('sort=tokens');
+    expect(call[2]).toContain('agent=feature-dev_developer');
   });
 
   it('does not update URL when disableUrlSync is true', () => {
     render(
       <FilterBar 
-        filterState={{ model: 'claude-opus', sort: 'tokens' }} 
+        filterState={{ model: 'claude-opus', sort: 'tokens', agent: 'all' }} 
         onFilterChange={() => {}} 
         disableUrlSync 
       />

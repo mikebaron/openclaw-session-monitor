@@ -79,6 +79,8 @@ export interface Session {
   abortedLastRun: boolean;
   /** Whether the system prompt has been sent */
   systemSent: boolean;
+  /** Agent name (e.g., 'main', 'feature-dev_developer') */
+  agentName: string;
   /** Optional: Full conversation history */
   messages?: Message[];
   /** Optional: Session creation timestamp */
@@ -181,7 +183,8 @@ export function isSession(value: unknown): value is Session {
     typeof obj.updatedAt === 'string' &&
     typeof obj.contextTokens === 'number' &&
     typeof obj.abortedLastRun === 'boolean' &&
-    typeof obj.systemSent === 'boolean'
+    typeof obj.systemSent === 'boolean' &&
+    typeof obj.agentName === 'string'
   );
 }
 

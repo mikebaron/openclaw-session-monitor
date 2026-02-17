@@ -16,6 +16,7 @@ const mockSessions: Session[] = [
     contextTokens: 1200,
     abortedLastRun: false,
     systemSent: true,
+    agentName: 'main',
   },
 ];
 

@@ -23,6 +23,7 @@ describe('SessionDetailModal', () => {
     createdAt: '2026-02-16T20:00:00.000Z',
     model: 'claude-sonnet-4-5',
     messageCount: 4,
+    agentName: 'main',
     messages: [
       {
         id: 'msg-1',

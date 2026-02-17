@@ -8,7 +8,7 @@ import express, { type Request, type Response } from 'express';
 import cors from 'cors';
 import { exec } from 'child_process';
 import { promisify } from 'util';
-import { readFile } from 'fs/promises';
+import { readFile, readdir, stat } from 'fs/promises';
 import { homedir } from 'os';
 import { join } from 'path';
 
@@ -159,6 +159,7 @@ export interface SessionDetailResponse {
   model: string;
   messages: ParsedMessage[];
   messageCount: number;
+  agentName: string;
 }
 
 // ============================================================================
@@ -181,12 +182,13 @@ export interface NormalizedSession {
   systemSent: boolean;
   ageMs: number;
   kind: string;
+  agentName: string; // Name of the agent (e.g., 'main', 'feature-dev_developer')
 }
 
 /**
  * Transform raw session to normalized format
  */
-export function normalizeSession(raw: RawSession): NormalizedSession {
+export function normalizeSession(raw: RawSession, agentName: string = 'main'): NormalizedSession {
   return {
     key: raw.key,
     sessionId: raw.sessionId,
@@ -200,21 +202,89 @@ export function normalizeSession(raw: RawSession): NormalizedSession {
     systemSent: raw.systemSent,
     ageMs: raw.ageMs,
     kind: raw.kind,
+    agentName,
   };
 }
 
 /**
- * Fetch sessions from openclaw CLI
+ * Get the base agents directory path
+ */
+export function getAgentsBasePath(): string {
+  return join(homedir(), '.openclaw', 'agents');
+}
+
+/**
+ * Scan ~/.openclaw/agents/ for all agent directories
+ * Returns array of agent names (directory names)
+ */
+export async function scanAgentDirectories(): Promise<string[]> {
+  const agentsPath = getAgentsBasePath();
+  
+  try {
+    const entries = await readdir(agentsPath);
+    const agents: string[] = [];
+    
+    for (const entry of entries) {
+      // Skip hidden files (like .DS_Store)
+      if (entry.startsWith('.')) {
+        continue;
+      }
+      
+      const entryPath = join(agentsPath, entry);
+      const entryStat = await stat(entryPath);
+      
+      if (entryStat.isDirectory()) {
+        agents.push(entry);
+      }
+    }
+    
+    return agents;
+  } catch (error) {
+    // If the agents directory doesn't exist, return just 'main' as fallback
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return ['main'];
+    }
+    throw error;
+  }
+}
+
+/**
+ * Fetch sessions for a single agent from openclaw CLI
+ */
+export async function fetchSessionsForAgent(
+  agentName: string,
+  activeMinutes: number = 120
+): Promise<NormalizedSession[]> {
+  try {
+    const { stdout } = await execAsync(
+      `openclaw sessions --json --active ${activeMinutes} --agent ${agentName}`
+    );
+
+    const data: RawSessionListResponse = JSON.parse(stdout);
+    return data.sessions.map(session => normalizeSession(session, agentName));
+  } catch {
+    // If agent has no sessions or command fails, return empty array
+    return [];
+  }
+}
+
+/**
+ * Fetch sessions from all agents
  */
 export async function fetchSessions(
   activeMinutes: number = 120
 ): Promise<NormalizedSession[]> {
-  const { stdout } = await execAsync(
-    `openclaw sessions --json --active ${activeMinutes}`
+  const agents = await scanAgentDirectories();
+  
+  // Fetch sessions from all agents in parallel
+  const sessionPromises = agents.map(agent => 
+    fetchSessionsForAgent(agent, activeMinutes)
   );
-
-  const data: RawSessionListResponse = JSON.parse(stdout);
-  return data.sessions.map(normalizeSession);
+  
+  const sessionsArrays = await Promise.all(sessionPromises);
+  
+  // Flatten all sessions into a single array
+  return sessionsArrays.flat();
 }
 
 // ============================================================================
@@ -223,9 +293,11 @@ export async function fetchSessions(
 
 /**
  * Get the file path for a session JSONL file
+ * @param sessionId - The session ID
+ * @param agentName - The agent name (defaults to 'main')
  */
-export function getSessionFilePath(sessionId: string): string {
-  return join(homedir(), '.openclaw', 'agents', 'main', 'sessions', `${sessionId}.jsonl`);
+export function getSessionFilePath(sessionId: string, agentName: string = 'main'): string {
+  return join(homedir(), '.openclaw', 'agents', agentName, 'sessions', `${sessionId}.jsonl`);
 }
 
 /**
@@ -324,9 +396,11 @@ export function convertToMessage(entry: JSONLMessageEntry): ParsedMessage {
 
 /**
  * Parse a session JSONL file and return session detail
+ * @param sessionId - The session ID
+ * @param agentName - The agent name (defaults to 'main')
  */
-export async function parseSessionJSONL(sessionId: string): Promise<SessionDetailResponse> {
-  const filePath = getSessionFilePath(sessionId);
+export async function parseSessionJSONL(sessionId: string, agentName: string = 'main'): Promise<SessionDetailResponse> {
+  const filePath = getSessionFilePath(sessionId, agentName);
   
   const content = await readFile(filePath, 'utf-8');
   const lines = content.split('\n');
@@ -360,6 +434,7 @@ export async function parseSessionJSONL(sessionId: string): Promise<SessionDetai
     model,
     messages,
     messageCount: messages.length,
+    agentName,
   };
 }
 
@@ -404,7 +479,8 @@ export function createApp(): express.Application {
   app.get('/api/sessions/:sessionId', async (req: Request<{ sessionId: string }>, res: Response) => {
     try {
       const { sessionId } = req.params;
-      const sessionDetail = await parseSessionJSONL(sessionId);
+      const agentName = (req.query.agent as string) || 'main';
+      const sessionDetail = await parseSessionJSONL(sessionId, agentName);
       res.json(sessionDetail);
     } catch (error) {
       // Check for file not found error (ENOENT)

@@ -16,6 +16,7 @@ function createMockSession(overrides: Partial<Session> = {}): Session {
     contextTokens: 2000,
     abortedLastRun: false,
     systemSent: true,
+    agentName: 'main',
     ...overrides,
   };
 }
