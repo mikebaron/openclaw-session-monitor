@@ -109,6 +109,15 @@ describe('SessionGrid', () => {
   });
 
   describe('session cards', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-02-16T20:02:00.000Z')); // 2 min after default session timestamp
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it('renders a SessionCard for each session', () => {
       const sessions = [
         createMockSession({ sessionId: 'session-1', key: 'key-1' }),
@@ -152,6 +161,15 @@ describe('SessionGrid', () => {
   });
 
   describe('responsive grid', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-02-16T20:02:00.000Z')); // 2 min after default session timestamp
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it('applies responsive grid classes', () => {
       const sessions = [createMockSession()];
       render(<SessionGrid sessions={sessions} />);
@@ -168,6 +186,94 @@ describe('SessionGrid', () => {
       render(<SessionGrid sessions={sessions} />);
       const container = screen.getByTestId('session-cards-container');
       expect(container).toHaveClass('gap-4');
+    });
+  });
+
+  describe('stalled sessions section', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-02-16T21:00:00.000Z'));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('shows "Possibly Stalled" section when there are stalled sessions', () => {
+      const stalledSession = createMockSession({
+        sessionId: 'stalled-1',
+        updatedAt: '2026-02-16T20:00:00.000Z', // 60 min ago - stalled
+      });
+      render(<SessionGrid sessions={[stalledSession]} />);
+      expect(screen.getByTestId('stalled-section')).toBeInTheDocument();
+      expect(screen.getByTestId('stalled-section-header')).toHaveTextContent('Possibly Stalled (1)');
+    });
+
+    it('does not show stalled section when no sessions are stalled', () => {
+      const activeSession = createMockSession({
+        sessionId: 'active-1',
+        updatedAt: '2026-02-16T20:58:00.000Z', // 2 min ago - not stalled
+      });
+      render(<SessionGrid sessions={[activeSession]} />);
+      expect(screen.queryByTestId('stalled-section')).not.toBeInTheDocument();
+    });
+
+    it('separates stalled sessions from active sessions', () => {
+      const stalledSession = createMockSession({
+        sessionId: 'stalled',
+        key: 'stalled-key',
+        updatedAt: '2026-02-16T20:00:00.000Z', // 60 min ago
+      });
+      const activeSession = createMockSession({
+        sessionId: 'active',
+        key: 'active-key',
+        updatedAt: '2026-02-16T20:58:00.000Z', // 2 min ago
+      });
+      render(<SessionGrid sessions={[stalledSession, activeSession]} />);
+
+      // Both sections should exist
+      expect(screen.getByTestId('stalled-section')).toBeInTheDocument();
+      expect(screen.getByTestId('active-section')).toBeInTheDocument();
+
+      // Check containers have the right sessions
+      const stalledContainer = screen.getByTestId('stalled-cards-container');
+      const activeContainer = screen.getByTestId('session-cards-container');
+
+      expect(stalledContainer.querySelectorAll('[data-testid="session-card"]')).toHaveLength(1);
+      expect(activeContainer.querySelectorAll('[data-testid="session-card"]')).toHaveLength(1);
+    });
+
+    it('shows active section header when there are both stalled and active sessions', () => {
+      const stalledSession = createMockSession({
+        sessionId: 'stalled',
+        updatedAt: '2026-02-16T20:00:00.000Z',
+      });
+      const activeSession = createMockSession({
+        sessionId: 'active',
+        updatedAt: '2026-02-16T20:58:00.000Z',
+      });
+      render(<SessionGrid sessions={[stalledSession, activeSession]} />);
+      expect(screen.getByTestId('active-section-header')).toHaveTextContent('Active (1)');
+    });
+
+    it('does not show active section header when only stalled sessions exist', () => {
+      const stalledSession = createMockSession({
+        sessionId: 'stalled',
+        updatedAt: '2026-02-16T20:00:00.000Z',
+      });
+      render(<SessionGrid sessions={[stalledSession]} />);
+      expect(screen.queryByTestId('active-section-header')).not.toBeInTheDocument();
+    });
+
+    it('does not treat llama sessions as stalled', () => {
+      const llamaSession = createMockSession({
+        sessionId: 'llama',
+        model: 'llama-70b',
+        updatedAt: '2026-02-16T19:00:00.000Z', // 2 hours ago
+      });
+      render(<SessionGrid sessions={[llamaSession]} />);
+      // Should not show stalled section for llama
+      expect(screen.queryByTestId('stalled-section')).not.toBeInTheDocument();
     });
   });
 

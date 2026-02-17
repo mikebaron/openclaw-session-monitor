@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { type Session } from '@/types/session';
+import { isStalled } from '@/utils/stallDetection';
 
 export interface SessionCardProps {
   /** The session data to display */
@@ -103,6 +104,7 @@ export function truncateText(text: string, maxLength: number): string {
 export function SessionCard({ session, onClick }: SessionCardProps) {
   const colors = useMemo(() => getModelColors(session.model), [session.model]);
   const isActive = useMemo(() => isRecentlyActive(session.updatedAt), [session.updatedAt]);
+  const sessionIsStalled = useMemo(() => isStalled(session), [session]);
   const truncatedKey = useMemo(() => truncateText(session.key, 30), [session.key]);
   const formattedTokens = useMemo(() => formatTokenCount(session.totalTokens), [session.totalTokens]);
   const relativeTime = useMemo(() => formatRelativeTime(session.updatedAt), [session.updatedAt]);
@@ -118,13 +120,21 @@ export function SessionCard({ session, onClick }: SessionCardProps) {
     }
   };
 
+  // Determine border/glow classes based on stalled state
+  const borderClasses = sessionIsStalled
+    ? 'border-red-500 shadow-lg shadow-red-500/30'
+    : colors.border;
+  const bgClasses = sessionIsStalled
+    ? 'bg-red-500/10'
+    : colors.bg;
+
   return (
     <div
       className={`
         relative p-4 rounded-lg border-2 cursor-pointer
         transition-all duration-200 ease-in-out
         hover:scale-[1.02] hover:shadow-lg hover:shadow-current/10
-        ${colors.bg} ${colors.border}
+        ${bgClasses} ${borderClasses}
         group
       `}
       onClick={handleClick}
@@ -133,9 +143,32 @@ export function SessionCard({ session, onClick }: SessionCardProps) {
       tabIndex={0}
       data-testid="session-card"
       data-active={isActive}
+      data-stalled={sessionIsStalled}
     >
+      {/* Stall warning indicator */}
+      {sessionIsStalled && (
+        <div 
+          className="absolute top-2 right-2 text-red-500"
+          data-testid="stall-indicator"
+          title="Session may be stalled"
+        >
+          <svg 
+            className="w-5 h-5" 
+            fill="currentColor" 
+            viewBox="0 0 20 20"
+            aria-label="Warning: session may be stalled"
+          >
+            <path 
+              fillRule="evenodd" 
+              d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" 
+              clipRule="evenodd" 
+            />
+          </svg>
+        </div>
+      )}
+
       {/* Activity indicator - pulse animation for active sessions */}
-      {isActive && (
+      {isActive && !sessionIsStalled && (
         <div 
           className={`absolute top-2 right-2 w-3 h-3 rounded-full ${colors.border.replace('border-', 'bg-')}`}
           data-testid="activity-indicator"

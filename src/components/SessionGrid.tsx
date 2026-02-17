@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { type Session } from '@/types/session';
+import { partitionSessions } from '@/utils/stallDetection';
 import { SessionCard } from './SessionCard';
 
 export interface SessionGridProps {
@@ -62,8 +63,21 @@ export function sortSessionsByRecent(sessions: Session[]): Session[] {
  * with a header showing session count and last refresh time.
  */
 export function SessionGrid({ sessions, lastRefresh, onSessionClick }: SessionGridProps) {
-  // Sort sessions by most recent first
-  const sortedSessions = useMemo(() => sortSessionsByRecent(sessions), [sessions]);
+  // Partition sessions into stalled and active
+  const { stalledSessions, activeSessions } = useMemo(
+    () => partitionSessions(sessions),
+    [sessions]
+  );
+
+  // Sort each group by most recent first
+  const sortedStalledSessions = useMemo(
+    () => sortSessionsByRecent(stalledSessions),
+    [stalledSessions]
+  );
+  const sortedActiveSessions = useMemo(
+    () => sortSessionsByRecent(activeSessions),
+    [activeSessions]
+  );
   
   // Format the last refresh time
   const lastRefreshText = useMemo(() => {
@@ -130,19 +144,71 @@ export function SessionGrid({ sessions, lastRefresh, onSessionClick }: SessionGr
           </p>
         </div>
       ) : (
-        /* Grid of session cards */
-        <div 
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
-          data-testid="session-cards-container"
-        >
-          {sortedSessions.map((session) => (
-            <SessionCard
-              key={session.sessionId}
-              session={session}
-              onClick={onSessionClick}
-            />
-          ))}
-        </div>
+        <>
+          {/* Possibly Stalled Section */}
+          {sortedStalledSessions.length > 0 && (
+            <div className="mb-8" data-testid="stalled-section">
+              <div className="flex items-center gap-2 mb-4">
+                <svg 
+                  className="w-5 h-5 text-red-500" 
+                  fill="currentColor" 
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                >
+                  <path 
+                    fillRule="evenodd" 
+                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" 
+                    clipRule="evenodd" 
+                  />
+                </svg>
+                <h3 
+                  className="text-lg font-semibold text-red-400"
+                  data-testid="stalled-section-header"
+                >
+                  Possibly Stalled ({sortedStalledSessions.length})
+                </h3>
+              </div>
+              <div 
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
+                data-testid="stalled-cards-container"
+              >
+                {sortedStalledSessions.map((session) => (
+                  <SessionCard
+                    key={session.sessionId}
+                    session={session}
+                    onClick={onSessionClick}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Active Sessions */}
+          {sortedActiveSessions.length > 0 && (
+            <div data-testid="active-section">
+              {sortedStalledSessions.length > 0 && (
+                <h3 
+                  className="text-lg font-semibold text-gray-400 mb-4"
+                  data-testid="active-section-header"
+                >
+                  Active ({sortedActiveSessions.length})
+                </h3>
+              )}
+              <div 
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
+                data-testid="session-cards-container"
+              >
+                {sortedActiveSessions.map((session) => (
+                  <SessionCard
+                    key={session.sessionId}
+                    session={session}
+                    onClick={onSessionClick}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

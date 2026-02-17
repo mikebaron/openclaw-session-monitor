@@ -172,6 +172,70 @@ describe('SessionCard', () => {
     });
   });
 
+  describe('stall indicator', () => {
+    it('shows stall warning for sessions updated > 5 minutes ago', () => {
+      const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const session = createMockSession({ updatedAt: tenMinutesAgo });
+      render(<SessionCard session={session} />);
+      
+      expect(screen.getByTestId('stall-indicator')).toBeInTheDocument();
+      expect(screen.getByTestId('session-card').dataset.stalled).toBe('true');
+    });
+
+    it('does not show stall warning for recent sessions', () => {
+      const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+      const session = createMockSession({ updatedAt: twoMinutesAgo });
+      render(<SessionCard session={session} />);
+      
+      expect(screen.queryByTestId('stall-indicator')).not.toBeInTheDocument();
+      expect(screen.getByTestId('session-card').dataset.stalled).toBe('false');
+    });
+
+    it('applies red border/glow for stalled sessions', () => {
+      const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const session = createMockSession({ updatedAt: tenMinutesAgo });
+      render(<SessionCard session={session} />);
+      
+      const card = screen.getByTestId('session-card');
+      expect(card.className).toContain('border-red-500');
+      expect(card.className).toContain('shadow-red-500/30');
+      expect(card.className).toContain('bg-red-500/10');
+    });
+
+    it('does not show stall warning for llama models even if old', () => {
+      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const session = createMockSession({ 
+        model: 'llama-70b', 
+        updatedAt: oneHourAgo 
+      });
+      render(<SessionCard session={session} />);
+      
+      expect(screen.queryByTestId('stall-indicator')).not.toBeInTheDocument();
+      expect(screen.getByTestId('session-card').dataset.stalled).toBe('false');
+    });
+
+    it('does not show activity indicator when stalled', () => {
+      // A session that is both "recently active" and "stalled" should show stall indicator only
+      // This case should not happen in practice, but test the behavior
+      const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const session = createMockSession({ updatedAt: tenMinutesAgo });
+      render(<SessionCard session={session} />);
+      
+      expect(screen.getByTestId('stall-indicator')).toBeInTheDocument();
+      expect(screen.queryByTestId('activity-indicator')).not.toBeInTheDocument();
+    });
+
+    it('stall indicator has appropriate accessibility label', () => {
+      const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const session = createMockSession({ updatedAt: tenMinutesAgo });
+      render(<SessionCard session={session} />);
+      
+      const indicator = screen.getByTestId('stall-indicator');
+      const svg = indicator.querySelector('svg');
+      expect(svg).toHaveAttribute('aria-label', 'Warning: session may be stalled');
+    });
+  });
+
   describe('hover effects', () => {
     it('has hover details element', () => {
       const session = createMockSession();
