@@ -11,3 +11,5 @@ export {
   formatLastRefresh,
   sortSessionsByRecent,
 } from './SessionGrid';
+
+export { SessionDetailModal, type SessionDetailModalProps } from './SessionDetailModal';
