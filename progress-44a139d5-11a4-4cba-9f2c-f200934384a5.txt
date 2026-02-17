@@ -19,6 +19,8 @@ Started: 2026-02-16 20:02 PST
 - **Hook testing with fake timers**: Use `vi.advanceTimersByTime()` then `await act(async () => await Promise.resolve())` to flush promises. Don't use `vi.runAllTimersAsync()` with interval-based hooks.
 - **Utils folder**: src/utils/ for pure utility functions, exported via src/utils/index.ts
 - **Time-based testing**: Tests involving time (stall detection, relative time) should use `vi.useFakeTimers()` and `vi.setSystemTime()` for deterministic results
+- **JSONL parsing**: Session files in ~/.openclaw/agents/main/sessions/{sessionId}.jsonl contain session, model_change, and message entry types
+- **Error type checking**: Use `(error as NodeJS.ErrnoException).code === 'ENOENT'` for file not found errors in Node.js
 
 ---
 
@@ -217,4 +219,36 @@ Started: 2026-02-16 20:02 PST
   - When adding time-dependent features, existing tests may need fake timers to avoid flakiness
   - Test data with old timestamps will trigger stall detection - update mock data or use fake timers
   - Partition functions simplify splitting data for different visual treatments
+---
+
+## 2026-02-16 23:28 PST - US-008: Add session detail endpoint
+- Added GET /api/sessions/:sessionId endpoint for full session transcripts
+- Implemented JSONL parsing from ~/.openclaw/agents/main/sessions/{sessionId}.jsonl
+- Added types for JSONL entries: JSONLSessionEntry, JSONLMessageEntry, JSONLModelChangeEntry
+- Added ParsedMessage and SessionDetailResponse types for API response
+- Created utility functions:
+  - `getSessionFilePath(sessionId)` - builds path to JSONL file
+  - `parseJSONLLine(line)` - safely parses JSON, returns null for malformed lines
+  - `extractTextContent(content)` - extracts text from content array or string
+  - `extractToolCalls(content)` - extracts tool calls from content array
+  - `convertToMessage(entry)` - converts JSONL message entry to ParsedMessage
+  - `parseSessionJSONL(sessionId)` - reads and parses full session file
+- Response includes:
+  - sessionId, createdAt, model, messageCount
+  - messages array with role, content, timestamp
+  - toolCalls for assistant messages with tool invocations
+  - toolCallId, toolName, isError for tool result messages
+  - usage info (inputTokens, outputTokens, totalTokens, cost) when available
+- Error handling:
+  - 404 with sessionId for missing session (ENOENT)
+  - 500 with message for other errors
+  - Malformed JSONL lines gracefully skipped
+- Added 19 tests covering endpoint and utility functions
+- Files changed: 2 files (server/index.ts, server/index.test.ts)
+- Commit: 4c12f1d
+- **Learnings:**
+  - toolResult role should be mapped to 'tool' for frontend consistency
+  - JSONL files have session, model_change, and message entry types
+  - Content can be string or array of ContentBlock (text or toolCall)
+  - Use `(error as NodeJS.ErrnoException).code === 'ENOENT'` for file not found detection
 ---
