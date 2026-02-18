@@ -1,6 +1,7 @@
 import { useEffect, useCallback } from 'react';
 import { useSessionDetail, type ParsedMessage } from '@/hooks/useSessionDetail';
 import { formatRelativeTime } from './SessionCard';
+import { SessionTimeline } from './SessionTimeline';
 
 export interface SessionDetailModalProps {
   /** The session ID to display details for */
@@ -108,7 +109,7 @@ function renderContent(content: string): React.ReactNode {
     parts.push(
       <pre
         key={key++}
-        className="bg-gray-900 rounded-md p-3 my-2 overflow-x-auto text-sm font-mono"
+        className="bg-slate-200 dark:bg-gray-900 rounded-md p-3 my-2 overflow-x-auto text-sm font-mono transition-colors duration-200"
         data-testid="code-block"
         data-language={language}
       >
@@ -143,12 +144,12 @@ function formatToolCalls(message: ParsedMessage): React.ReactNode {
       {message.toolCalls.map((toolCall) => (
         <div
           key={toolCall.id}
-          className="bg-gray-800/50 rounded-md p-2 text-sm border border-gray-700"
+          className="bg-slate-200/50 dark:bg-gray-800/50 rounded-md p-2 text-sm border border-slate-300 dark:border-gray-700 transition-colors duration-200"
         >
-          <div className="text-green-400 font-medium mb-1">
+          <div className="text-green-600 dark:text-green-400 font-medium mb-1">
             🔧 {toolCall.name}
           </div>
-          <pre className="text-xs text-gray-400 overflow-x-auto">
+          <pre className="text-xs text-slate-500 dark:text-gray-400 overflow-x-auto transition-colors duration-200">
             {JSON.stringify(toolCall.arguments, null, 2)}
           </pre>
         </div>
@@ -165,7 +166,7 @@ function MessageItem({ message }: { message: ParsedMessage }) {
 
   return (
     <div
-      className="flex gap-3 py-3 border-b border-gray-800 last:border-b-0"
+      className="flex gap-3 py-3 border-b border-slate-200 dark:border-gray-800 last:border-b-0 transition-colors duration-200"
       data-testid="message-item"
       data-role={message.role}
     >
@@ -194,11 +195,11 @@ function MessageItem({ message }: { message: ParsedMessage }) {
           <span className={`text-xs font-medium ${roleInfo.color}`}>
             {roleInfo.label}
             {message.toolName && (
-              <span className="text-gray-500"> → {message.toolName}</span>
+              <span className="text-slate-400 dark:text-gray-500 transition-colors duration-200"> → {message.toolName}</span>
             )}
           </span>
           {message.timestamp && (
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-slate-400 dark:text-gray-500 transition-colors duration-200">
               {formatRelativeTime(message.timestamp)}
             </span>
           )}
@@ -210,7 +211,7 @@ function MessageItem({ message }: { message: ParsedMessage }) {
         </div>
 
         {/* Content with code highlighting */}
-        <div className="text-sm text-gray-300 whitespace-pre-wrap break-words">
+        <div className="text-sm text-slate-700 dark:text-gray-300 whitespace-pre-wrap break-words transition-colors duration-200">
           {renderContent(message.content)}
         </div>
 
@@ -219,7 +220,7 @@ function MessageItem({ message }: { message: ParsedMessage }) {
 
         {/* Usage info */}
         {message.usage && (
-          <div className="mt-2 text-xs text-gray-500" data-testid="message-usage">
+          <div className="mt-2 text-xs text-slate-400 dark:text-gray-500 transition-colors duration-200" data-testid="message-usage">
             {message.usage.inputTokens} in / {message.usage.outputTokens} out
             {message.usage.cost !== undefined && (
               <span> · ${message.usage.cost.toFixed(4)}</span>
@@ -275,7 +276,7 @@ export function SessionDetailModal({ sessionId, onClose }: SessionDetailModalPro
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80"
       data-testid="modal-overlay"
       onClick={handleOverlayClick}
       role="dialog"
@@ -283,17 +284,17 @@ export function SessionDetailModal({ sessionId, onClose }: SessionDetailModalPro
       aria-labelledby="modal-title"
     >
       <div
-        className="relative w-full max-w-4xl max-h-[90vh] bg-gray-900 rounded-xl shadow-2xl flex flex-col"
+        className="relative w-full max-w-4xl max-h-[90vh] bg-white dark:bg-gray-900 rounded-xl shadow-2xl flex flex-col transition-colors duration-200"
         data-testid="modal-content"
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-800">
-          <h2 id="modal-title" className="text-lg font-semibold text-white">
+        <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-gray-800 transition-colors duration-200">
+          <h2 id="modal-title" className="text-lg font-semibold text-slate-900 dark:text-white transition-colors duration-200">
             Session Details
           </h2>
           <button
             onClick={onClose}
-            className="p-1 text-gray-400 hover:text-white hover:bg-gray-800 rounded-md transition-colors"
+            className="p-1 text-slate-400 dark:text-gray-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-gray-800 rounded-md transition-colors"
             data-testid="close-button"
             aria-label="Close modal"
           >
@@ -312,7 +313,7 @@ export function SessionDetailModal({ sessionId, onClose }: SessionDetailModalPro
         {isLoading && (
           <div className="flex-1 flex items-center justify-center p-8" data-testid="loading-state">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-500" />
-            <span className="ml-3 text-gray-400">Loading session...</span>
+            <span className="ml-3 text-slate-500 dark:text-gray-400 transition-colors duration-200">Loading session...</span>
           </div>
         )}
 
@@ -339,30 +340,38 @@ export function SessionDetailModal({ sessionId, onClose }: SessionDetailModalPro
         {sessionDetail && !isLoading && !error && (
           <>
             {/* Metadata section */}
-            <div className="p-4 bg-gray-800/50 border-b border-gray-800" data-testid="metadata-section">
+            <div className="p-4 bg-slate-50 dark:bg-gray-800/50 border-b border-slate-200 dark:border-gray-800 transition-colors duration-200" data-testid="metadata-section">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                 <div>
-                  <div className="text-gray-500 mb-1">Session</div>
-                  <div className="text-white font-mono truncate" title={sessionDetail.sessionId}>
+                  <div className="text-slate-400 dark:text-gray-500 mb-1 transition-colors duration-200">Session</div>
+                  <div className="text-slate-900 dark:text-white font-mono truncate transition-colors duration-200" title={sessionDetail.sessionId}>
                     {sessionDetail.sessionId}
                   </div>
                 </div>
                 <div>
-                  <div className="text-gray-500 mb-1">Model</div>
-                  <div className="text-purple-400 font-medium">{sessionDetail.model || 'Unknown'}</div>
+                  <div className="text-slate-400 dark:text-gray-500 mb-1 transition-colors duration-200">Model</div>
+                  <div className="text-purple-600 dark:text-purple-400 font-medium transition-colors duration-200">{sessionDetail.model || 'Unknown'}</div>
                 </div>
                 <div>
-                  <div className="text-gray-500 mb-1">Messages</div>
-                  <div className="text-white">{sessionDetail.messageCount}</div>
+                  <div className="text-slate-400 dark:text-gray-500 mb-1 transition-colors duration-200">Messages</div>
+                  <div className="text-slate-900 dark:text-white transition-colors duration-200">{sessionDetail.messageCount}</div>
                 </div>
                 <div>
-                  <div className="text-gray-500 mb-1">Started</div>
-                  <div className="text-white">
+                  <div className="text-slate-400 dark:text-gray-500 mb-1 transition-colors duration-200">Started</div>
+                  <div className="text-slate-900 dark:text-white transition-colors duration-200">
                     {sessionDetail.createdAt
                       ? formatRelativeTime(sessionDetail.createdAt)
                       : 'Unknown'}
                   </div>
                 </div>
+              </div>
+            </div>
+
+            {/* Activity Timeline Section */}
+            <div className="p-4 border-b border-slate-200 dark:border-gray-800 transition-colors duration-200" data-testid="timeline-section">
+              <h3 className="text-sm font-semibold text-slate-600 dark:text-gray-300 mb-3 transition-colors duration-200">Activity Timeline</h3>
+              <div className="overflow-x-auto">
+                <SessionTimeline sessionDetail={sessionDetail} />
               </div>
             </div>
 
@@ -372,7 +381,7 @@ export function SessionDetailModal({ sessionId, onClose }: SessionDetailModalPro
               data-testid="messages-list"
             >
               {sessionDetail.messages.length === 0 ? (
-                <div className="text-center text-gray-500 py-8">
+                <div className="text-center text-slate-400 dark:text-gray-500 py-8 transition-colors duration-200">
                   No messages in this session yet.
                 </div>
               ) : (

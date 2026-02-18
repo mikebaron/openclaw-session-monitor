@@ -182,7 +182,7 @@ export function SessionCard({ session, onClick }: SessionCardProps) {
 
       {/* Session key (truncated) */}
       <div 
-        className="font-mono text-sm text-gray-300 mb-2 truncate"
+        className="font-mono text-sm text-slate-600 dark:text-gray-300 mb-2 truncate transition-colors duration-200"
         title={session.key}
         data-testid="session-key"
       >
@@ -202,13 +202,13 @@ export function SessionCard({ session, onClick }: SessionCardProps) {
         className="mb-2"
         data-testid="agent-badge"
       >
-        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-700 text-slate-300 border border-slate-600">
+        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-600 transition-colors duration-200">
           {session.agentName}
         </span>
       </div>
 
       {/* Token count and time */}
-      <div className="flex justify-between items-center text-sm text-gray-400">
+      <div className="flex justify-between items-center text-sm text-slate-500 dark:text-gray-400 transition-colors duration-200">
         <span data-testid="token-count" title={`${session.totalTokens.toLocaleString()} tokens`}>
           {formattedTokens} tokens
         </span>
@@ -221,7 +221,7 @@ export function SessionCard({ session, onClick }: SessionCardProps) {
       <div 
         className="
           absolute inset-0 rounded-lg p-4 
-          bg-gray-900/95 opacity-0 
+          bg-white/95 dark:bg-gray-900/95 opacity-0 
           group-hover:opacity-100 
           transition-opacity duration-200
           flex flex-col justify-between
@@ -230,21 +230,21 @@ export function SessionCard({ session, onClick }: SessionCardProps) {
         data-testid="hover-details"
       >
         <div>
-          <div className="text-xs text-gray-500 mb-1">Session ID</div>
-          <div className="font-mono text-sm text-gray-300 mb-3">{session.sessionId}</div>
+          <div className="text-xs text-slate-500 dark:text-gray-500 mb-1">Session ID</div>
+          <div className="font-mono text-sm text-slate-700 dark:text-gray-300 mb-3">{session.sessionId}</div>
           
-          <div className="text-xs text-gray-500 mb-1">Tokens</div>
-          <div className="text-sm text-gray-300 mb-3">
+          <div className="text-xs text-slate-500 dark:text-gray-500 mb-1">Tokens</div>
+          <div className="text-sm text-slate-700 dark:text-gray-300 mb-3">
             {session.inputTokens.toLocaleString()} in / {session.outputTokens.toLocaleString()} out
           </div>
 
-          <div className="text-xs text-gray-500 mb-1">Context</div>
-          <div className="text-sm text-gray-300">
+          <div className="text-xs text-slate-500 dark:text-gray-500 mb-1">Context</div>
+          <div className="text-sm text-slate-700 dark:text-gray-300">
             {formatTokenCount(session.contextTokens)} in context
           </div>
         </div>
 
-        <div className="flex justify-between items-center text-xs text-gray-500">
+        <div className="flex justify-between items-center text-xs text-slate-500 dark:text-gray-500">
           <span>{session.abortedLastRun ? 'Aborted' : 'Running'}</span>
           <span>{session.systemSent ? 'System sent' : 'No system'}</span>
         </div>

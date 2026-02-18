@@ -102,7 +102,8 @@ describe('SessionDetailModal', () => {
       render(<SessionDetailModal sessionId="test-123" onClose={mockOnClose} />);
       const overlay = screen.getByTestId('modal-overlay');
       expect(overlay).toBeInTheDocument();
-      expect(overlay).toHaveClass('bg-black/80');
+      // Has theme-aware overlay with dark:bg-black/80 for dark mode
+      expect(overlay).toHaveClass('dark:bg-black/80');
     });
 
     it('should render centered content', () => {
@@ -343,6 +344,78 @@ describe('SessionDetailModal', () => {
       const { unmount } = render(<SessionDetailModal sessionId="test-123" onClose={mockOnClose} />);
       unmount();
       expect(document.body.style.overflow).toBe('');
+    });
+  });
+
+  describe('timeline integration', () => {
+    it('should render timeline section', () => {
+      render(<SessionDetailModal sessionId="test-123" onClose={mockOnClose} />);
+      const timelineSection = screen.getByTestId('timeline-section');
+      expect(timelineSection).toBeInTheDocument();
+    });
+
+    it('should display Activity Timeline heading', () => {
+      render(<SessionDetailModal sessionId="test-123" onClose={mockOnClose} />);
+      expect(screen.getByText('Activity Timeline')).toBeInTheDocument();
+    });
+
+    it('should render SessionTimeline component with data-testid', () => {
+      render(<SessionDetailModal sessionId="test-123" onClose={mockOnClose} />);
+      const timeline = screen.getByTestId('session-timeline');
+      expect(timeline).toBeInTheDocument();
+    });
+
+    it('should have horizontal scroll container for timeline', () => {
+      render(<SessionDetailModal sessionId="test-123" onClose={mockOnClose} />);
+      const timelineSection = screen.getByTestId('timeline-section');
+      const scrollContainer = timelineSection.querySelector('.overflow-x-auto');
+      expect(scrollContainer).toBeInTheDocument();
+    });
+
+    it('should render timeline above messages list', () => {
+      render(<SessionDetailModal sessionId="test-123" onClose={mockOnClose} />);
+      const timelineSection = screen.getByTestId('timeline-section');
+      const messagesList = screen.getByTestId('messages-list');
+
+      // Timeline should appear before messages in the DOM
+      const content = screen.getByTestId('modal-content');
+      const children = Array.from(content.children);
+      const timelineIndex = children.findIndex((el) =>
+        el.contains(timelineSection)
+      );
+      const messagesIndex = children.findIndex((el) =>
+        el.contains(messagesList)
+      );
+      expect(timelineIndex).toBeLessThan(messagesIndex);
+    });
+
+    it('should render timeline events for messages', () => {
+      render(<SessionDetailModal sessionId="test-123" onClose={mockOnClose} />);
+      // The timeline should display event dots for each message
+      const timelineEvents = screen.getAllByTestId(/^timeline-event-/);
+      expect(timelineEvents.length).toBeGreaterThan(0);
+    });
+
+    it('should not render timeline section when loading', () => {
+      mockUseSessionDetail.mockReturnValue({
+        sessionDetail: null,
+        isLoading: true,
+        error: null,
+        refetch: vi.fn(),
+      });
+      render(<SessionDetailModal sessionId="test-123" onClose={mockOnClose} />);
+      expect(screen.queryByTestId('timeline-section')).not.toBeInTheDocument();
+    });
+
+    it('should not render timeline section on error', () => {
+      mockUseSessionDetail.mockReturnValue({
+        sessionDetail: null,
+        isLoading: false,
+        error: new Error('Failed'),
+        refetch: vi.fn(),
+      });
+      render(<SessionDetailModal sessionId="test-123" onClose={mockOnClose} />);
+      expect(screen.queryByTestId('timeline-section')).not.toBeInTheDocument();
     });
   });
 });
