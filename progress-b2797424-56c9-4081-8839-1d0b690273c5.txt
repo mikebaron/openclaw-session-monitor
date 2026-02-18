@@ -11,6 +11,9 @@ Started: 2026-02-17 22:27 PST
 - **SessionDetailResponse type**: Located in src/hooks/useSessionDetail.ts (not src/types)
 - **ParsedMessage type**: Also in src/hooks/useSessionDetail.ts
 - **Multiple text elements**: When testing for text that may appear multiple times, use getAllByText
+- **Express 5 wildcards**: Use `/{*path}` syntax for catch-all routes, not bare `*`
+- **Environment config**: Frontend env vars in src/config.ts, access via VITE_ prefix
+- **Production build**: `npm run start:prod` builds and starts, `npm run start` runs built server
 
 ---
 
@@ -155,4 +158,50 @@ Started: 2026-02-17 22:27 PST
   - Tailwind v4 dark mode: use dark: prefix for all theme-aware classes
   - When updating tests for theme-aware classes, use toContain for compound class strings
   - Always include transition-colors duration-200 for smooth theme transitions
+---
+
+## 2026-02-17 23:56 PST - US-016: Add production build configuration
+- Updated vite.config.ts with production build settings:
+  - Changed to function syntax with mode parameter for env loading
+  - Added build optimization: sourcemap: true, minify: 'esbuild', target: 'es2022'
+  - Added manual chunk splitting for vendor (react, react-dom)
+  - Added preview server config on port 4173
+  - Added proxy configuration for /api routes in dev and preview modes
+  - Added __APP_VERSION__ build-time define
+- Created .env.example with documented environment variables:
+  - VITE_API_URL for frontend API connection
+  - VITE_WS_URL for WebSocket connection
+  - PORT for backend server (default: 3001)
+  - WS_PORT for WebSocket server (default: 3002)
+  - NODE_ENV and ACTIVE_MINUTES settings
+- Created src/config.ts for centralized frontend configuration:
+  - getApiBaseUrl() - returns VITE_API_URL or empty string for same-origin
+  - getWebSocketUrl() - returns VITE_WS_URL or calculated URL from window.location
+  - config object with apiBaseUrl, wsUrl, version, isProduction, isDevelopment
+- Updated server/index.ts for production mode:
+  - Added distExists() function to check for dist/ folder
+  - Modified createApp() to accept serveStatic parameter
+  - Added express.static middleware for dist/ in production
+  - Added SPA fallback route using Express 5 syntax `/{*path}`
+  - Updated startup to auto-detect production mode
+  - Added CORS support for preview server port 4173
+- Updated package.json with new scripts:
+  - "start": runs production server with NODE_ENV=production
+  - "start:prod": builds and starts production server
+  - "dev:all": runs backend and frontend concurrently
+  - "build:server": compiles server TypeScript
+- Created src/config.test.ts with 15 tests:
+  - getApiBaseUrl tests (empty env, with URL, trailing slash removal, external URLs)
+  - getWebSocketUrl tests (env var, default localhost)
+  - config object tests (exports, types, mutual exclusivity)
+- Added 5 server tests in server/index.test.ts:
+  - createApp with/without serveStatic
+  - API endpoints work in production mode
+  - CORS includes preview port
+- Files changed: 7 files (437 insertions, 17 deletions)
+- Commit: ccd103e
+- **Learnings:**
+  - Express 5 requires named wildcard parameters: `/{*path}` instead of `*`
+  - Vite config can be a function receiving { mode } for environment-aware config
+  - Use loadEnv() to access env vars in vite.config.ts
 ---
