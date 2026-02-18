@@ -1,4 +1,19 @@
 export { SessionCard, type SessionCardProps } from './SessionCard';
+
+export {
+  MetricsDashboard,
+  type MetricsDashboardProps,
+  PieChart,
+  MODEL_TOKEN_RATES,
+  getModelTokenRates,
+  calculateSessionCost,
+  calculateTotalCost,
+  formatCost,
+  getSessionsInWindow,
+  calculateTotalTokens,
+  formatLargeNumber,
+  groupSessionsByModel,
+} from './MetricsDashboard';
 export {
   formatTokenCount,
   formatRelativeTime,
