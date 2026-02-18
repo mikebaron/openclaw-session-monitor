@@ -100,3 +100,59 @@ Started: 2026-02-17 22:27 PST
   - Use fireEvent instead of userEvent for simpler tests (userEvent not installed)
   - Mock localStorage with a simple object that implements getItem/setItem/clear
 ---
+
+## 2026-02-17 23:42 PST - US-015b: Apply theme styling across all components
+- Updated src/App.tsx:
+  - Wrapped content in ThemeProvider
+  - Added ThemeToggle button in header area
+  - Applied theme-aware styling with dark: prefix classes
+  - Light theme: slate-100 gradient, dark text
+  - Dark theme: slate-900 gradient (existing), white text
+- Updated src/index.css with CSS custom properties:
+  - Added :root variables for light theme (--color-bg-primary, --color-text-primary, etc.)
+  - Added .dark class variables for dark theme
+  - Body transitions background-color and color smoothly
+- Updated src/components/SessionCard.tsx:
+  - Session key: text-slate-600 dark:text-gray-300
+  - Agent badge: bg-slate-200 dark:bg-slate-700
+  - Token count / time: text-slate-500 dark:text-gray-400
+  - Hover details: bg-white/95 dark:bg-gray-900/95
+- Updated src/components/MetricsDashboard.tsx:
+  - Container: bg-slate-100/50 dark:bg-slate-900/50
+  - MetricCard: bg-white/50 dark:bg-slate-800/50
+  - All text elements with slate light / gray dark variants
+  - PieChart legend: text-slate-700 dark:text-gray-300
+- Updated src/components/FilterBar.tsx:
+  - Container: bg-white/50 dark:bg-slate-800/50
+  - Selects: bg-slate-100 dark:bg-slate-700
+  - Labels: text-slate-500 dark:text-gray-400
+  - All with transition-colors duration-200
+- Updated src/components/SessionDetailModal.tsx:
+  - Overlay: bg-black/60 dark:bg-black/80
+  - Modal: bg-white dark:bg-gray-900
+  - Header/metadata: theme-aware borders and text
+  - Messages: theme-aware borders and content colors
+  - Code blocks: bg-slate-200 dark:bg-gray-900
+- Updated src/components/SessionTimeline.tsx:
+  - Timeline axis: bg-slate-300 dark:bg-gray-700
+  - Text colors: text-slate-600/500 dark:text-gray-300/400/500
+  - Event dot borders: border-white dark:border-gray-900
+  - getEventColor text: added dark: variants
+- Updated src/App.test.tsx with 7 new tests:
+  - renders theme toggle button
+  - theme toggle is clickable and changes theme
+  - adds dark class to document root by default
+  - adds light class when switched
+  - persists theme preference to localStorage
+  - uses theme-aware background styling
+  - header uses theme-aware text colors
+- Updated existing tests for theme-aware classes:
+  - SessionDetailModal: changed toHaveClass('bg-black/80') to toHaveClass('dark:bg-black/80')
+  - SessionTimeline: changed toBe to toContain for text color assertions
+- Files changed: 11 files (238 insertions, 100 deletions)
+- Commit: 70b7fc2
+- **Learnings:**
+  - Tailwind v4 dark mode: use dark: prefix for all theme-aware classes
+  - When updating tests for theme-aware classes, use toContain for compound class strings
+  - Always include transition-colors duration-200 for smooth theme transitions
+---
