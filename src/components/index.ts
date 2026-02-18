@@ -44,3 +44,14 @@ export {
   sortSessions,
   applyFilters,
 } from './FilterBar';
+
+export {
+  SessionTimeline,
+  type SessionTimelineProps,
+  type TimelineEvent,
+  getEventColor,
+  parseTimelineEvents,
+  formatTimelineTime,
+  calculateEventPosition,
+  getTimeMarkers,
+} from './SessionTimeline';

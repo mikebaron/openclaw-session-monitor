@@ -372,3 +372,47 @@ Started: 2026-02-16 20:02 PST
   - WebSocket tests with real connections need short timeouts (50ms) for message receipt
   - Use message collectors set up before connection to avoid missing initial messages
 ---
+
+## 2026-02-17 21:00 PST - US-013: Add session metrics dashboard header
+- Created src/components/MetricsDashboard.tsx with:
+  - System Health header with 4 metric cards
+  - Active Sessions count
+  - Total Tokens (Last Hour) with configurable time window
+  - Cost Estimate based on model-specific token rates
+  - Stalled Sessions count with red warning badge when > 0
+  - Sessions by Model pie chart with custom SVG implementation
+- Token rate pricing for cost estimates:
+  - Sonnet: $3/1M input, $15/1M output
+  - Opus: $15/1M input, $75/1M output
+  - Codex/GPT: $2.50-5/1M input, $10-15/1M output
+  - Llama: $0.20/1M both
+- Pure SVG pie chart (no external charting library)
+  - Color-coded segments (Sonnet=blue, Opus=purple, GPT/Codex=green, Llama=orange)
+  - Legend with count and percentage for each model
+  - Handles empty state gracefully
+- Utility functions exported:
+  - getModelTokenRates(model) - returns input/output rates
+  - calculateSessionCost(session) - computes single session cost
+  - calculateTotalCost(sessions) - sums all session costs
+  - formatCost(cost) - formats USD (e.g., "<$0.01", "$5.25", "$100")
+  - getSessionsInWindow(sessions, windowMs) - filters by time window
+  - calculateTotalTokens(sessions) - sums totalTokens
+  - formatLargeNumber(num) - formats with K/M suffix
+  - groupSessionsByModel(sessions) - groups and counts by model category
+- Updated src/components/index.ts with exports
+- 58 tests covering:
+  - Component rendering and all metric cards
+  - Active session counting
+  - Token history window filtering
+  - Model grouping and pie chart
+  - Cost calculations for different models
+  - Stalled session warning styling
+  - All utility functions with edge cases
+  - PieChart component accessibility and sizing
+- Files changed: 3 files (950 insertions)
+- Commit: 54795a4
+- **Learnings:**
+  - SVG pie charts: calculate arc paths with M (move), L (line), A (arc), Z (close)
+  - Use largeArc flag when angle > 180 degrees for correct arc direction
+  - Model categorization with pattern matching keeps UI clean (e.g., "Sonnet" vs "claude-sonnet-4-5")
+---
