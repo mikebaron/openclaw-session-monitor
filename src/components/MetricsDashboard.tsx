@@ -196,7 +196,7 @@ export function PieChart({ data, size = 120 }: PieChartProps) {
   if (total === 0) {
     return (
       <div 
-        className="flex items-center justify-center text-gray-500 text-sm"
+        className="flex items-center justify-center text-slate-500 dark:text-gray-500 text-sm transition-colors duration-200"
         style={{ width: size, height: size }}
         data-testid="pie-chart-empty"
       >
@@ -232,8 +232,8 @@ export function PieChart({ data, size = 120 }: PieChartProps) {
               style={{ backgroundColor: color }}
               aria-hidden="true"
             />
-            <span className="text-gray-300">{model}</span>
-            <span className="text-gray-500">
+            <span className="text-slate-700 dark:text-gray-300 transition-colors duration-200">{model}</span>
+            <span className="text-slate-500 dark:text-gray-500 transition-colors duration-200">
               {count} ({(percentage * 100).toFixed(0)}%)
             </span>
           </div>
@@ -258,22 +258,22 @@ function MetricCard({ label, value, testId, icon, warning }: MetricCardProps) {
   return (
     <div 
       className={`
-        flex flex-col p-4 rounded-lg border
+        flex flex-col p-4 rounded-lg border transition-colors duration-200
         ${warning 
           ? 'bg-red-500/10 border-red-500/50' 
-          : 'bg-slate-800/50 border-slate-700'
+          : 'bg-white/50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700'
         }
       `}
       data-testid={testId}
     >
       <div className="flex items-center gap-2 mb-1">
-        {icon && <span className={warning ? 'text-red-400' : 'text-gray-400'}>{icon}</span>}
-        <span className={`text-sm font-medium ${warning ? 'text-red-400' : 'text-gray-400'}`}>
+        {icon && <span className={warning ? 'text-red-400' : 'text-slate-500 dark:text-gray-400 transition-colors duration-200'}>{icon}</span>}
+        <span className={`text-sm font-medium ${warning ? 'text-red-400' : 'text-slate-500 dark:text-gray-400'} transition-colors duration-200`}>
           {label}
         </span>
       </div>
       <span 
-        className={`text-2xl font-bold ${warning ? 'text-red-300' : 'text-white'}`}
+        className={`text-2xl font-bold ${warning ? 'text-red-300' : 'text-slate-900 dark:text-white'} transition-colors duration-200`}
         data-testid={`${testId}-value`}
       >
         {value}
@@ -318,10 +318,10 @@ export function MetricsDashboard({
 
   return (
     <div 
-      className="mb-6 p-4 bg-slate-900/50 rounded-lg border border-slate-700"
+      className="mb-6 p-4 bg-slate-100/50 dark:bg-slate-900/50 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors duration-200"
       data-testid="metrics-dashboard"
     >
-      <h2 className="text-lg font-semibold text-gray-200 mb-4">System Health</h2>
+      <h2 className="text-lg font-semibold text-slate-800 dark:text-gray-200 mb-4 transition-colors duration-200">System Health</h2>
       
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {/* Active Sessions */}
@@ -377,7 +377,7 @@ export function MetricsDashboard({
       
       {/* Sessions by Model */}
       <div className="mt-4" data-testid="sessions-by-model">
-        <h3 className="text-sm font-medium text-gray-400 mb-3">Sessions by Model</h3>
+        <h3 className="text-sm font-medium text-slate-500 dark:text-gray-400 mb-3 transition-colors duration-200">Sessions by Model</h3>
         <PieChart data={modelGroups} />
       </div>
     </div>

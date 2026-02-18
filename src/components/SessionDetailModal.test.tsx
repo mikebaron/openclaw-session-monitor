@@ -102,7 +102,8 @@ describe('SessionDetailModal', () => {
       render(<SessionDetailModal sessionId="test-123" onClose={mockOnClose} />);
       const overlay = screen.getByTestId('modal-overlay');
       expect(overlay).toBeInTheDocument();
-      expect(overlay).toHaveClass('bg-black/80');
+      // Has theme-aware overlay with dark:bg-black/80 for dark mode
+      expect(overlay).toHaveClass('dark:bg-black/80');
     });
 
     it('should render centered content', () => {

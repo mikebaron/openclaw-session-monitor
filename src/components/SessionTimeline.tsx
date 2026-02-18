@@ -34,28 +34,28 @@ export function getEventColor(type: TimelineEvent['type']): {
       return {
         bg: 'bg-blue-500',
         border: 'border-blue-400',
-        text: 'text-blue-600',
+        text: 'text-blue-600 dark:text-blue-400',
         label: 'User',
       };
     case 'assistant':
       return {
         bg: 'bg-purple-500',
         border: 'border-purple-400',
-        text: 'text-purple-600',
+        text: 'text-purple-600 dark:text-purple-400',
         label: 'Assistant',
       };
     case 'tool':
       return {
         bg: 'bg-green-500',
         border: 'border-green-400',
-        text: 'text-green-600',
+        text: 'text-green-600 dark:text-green-400',
         label: 'Tool',
       };
     case 'system':
       return {
         bg: 'bg-gray-500',
         border: 'border-gray-400',
-        text: 'text-gray-600',
+        text: 'text-gray-600 dark:text-gray-400',
         label: 'System',
       };
   }
@@ -181,7 +181,7 @@ export function SessionTimeline({
     return (
       <div
         data-testid="session-timeline"
-        className="flex flex-col items-center justify-center py-8 text-gray-400"
+        className="flex flex-col items-center justify-center py-8 text-slate-400 dark:text-gray-400 transition-colors duration-200"
       >
         <svg
           className="w-12 h-12 mb-3"
@@ -206,19 +206,19 @@ export function SessionTimeline({
     <div data-testid="session-timeline" className="w-full">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-semibold text-gray-300">Session Timeline</h3>
+        <h3 className="text-sm font-semibold text-slate-600 dark:text-gray-300 transition-colors duration-200">Session Timeline</h3>
         <div className="flex items-center gap-4 text-xs">
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-blue-500" />
-            <span className="text-gray-400">User</span>
+            <span className="text-slate-500 dark:text-gray-400 transition-colors duration-200">User</span>
           </span>
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-purple-500" />
-            <span className="text-gray-400">Assistant</span>
+            <span className="text-slate-500 dark:text-gray-400 transition-colors duration-200">Assistant</span>
           </span>
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-green-500" />
-            <span className="text-gray-400">Tool</span>
+            <span className="text-slate-500 dark:text-gray-400 transition-colors duration-200">Tool</span>
           </span>
         </div>
       </div>
@@ -226,7 +226,7 @@ export function SessionTimeline({
       {/* Timeline container */}
       <div className="relative">
         {/* Timeline axis */}
-        <div className="relative h-2 bg-gray-700 rounded-full mb-8">
+        <div className="relative h-2 bg-slate-300 dark:bg-gray-700 rounded-full mb-8 transition-colors duration-200">
           {/* Time markers */}
           {markers.map((marker, idx) => (
             <div
@@ -234,8 +234,8 @@ export function SessionTimeline({
               className="absolute top-full mt-1"
               style={{ left: `${marker.position}%`, transform: 'translateX(-50%)' }}
             >
-              <div className="w-px h-2 bg-gray-600 mx-auto" />
-              <span className="text-xs text-gray-500 whitespace-nowrap">
+              <div className="w-px h-2 bg-slate-400 dark:bg-gray-600 mx-auto transition-colors duration-200" />
+              <span className="text-xs text-slate-500 dark:text-gray-500 whitespace-nowrap transition-colors duration-200">
                 {marker.label}
               </span>
             </div>
@@ -274,7 +274,7 @@ export function SessionTimeline({
 
                 {/* Event dot */}
                 <div
-                  className={`w-4 h-4 rounded-full ${colors.bg} border-2 border-gray-900 cursor-pointer hover:scale-125 transition-transform`}
+                  className={`w-4 h-4 rounded-full ${colors.bg} border-2 border-white dark:border-gray-900 cursor-pointer hover:scale-125 transition-transform`}
                 />
 
                 {/* Event label */}
@@ -294,7 +294,7 @@ export function SessionTimeline({
       </div>
 
       {/* Summary */}
-      <div className="mt-8 flex items-center justify-between text-xs text-gray-500">
+      <div className="mt-8 flex items-center justify-between text-xs text-slate-500 dark:text-gray-500 transition-colors duration-200">
         <span>
           {events.length} event{events.length !== 1 ? 's' : ''}
         </span>

@@ -216,7 +216,7 @@ describe('getEventColor', () => {
     const colors = getEventColor('user');
     expect(colors.bg).toBe('bg-blue-500');
     expect(colors.border).toBe('border-blue-400');
-    expect(colors.text).toBe('text-blue-600');
+    expect(colors.text).toContain('text-blue-600');
     expect(colors.label).toBe('User');
   });
 
@@ -224,7 +224,7 @@ describe('getEventColor', () => {
     const colors = getEventColor('assistant');
     expect(colors.bg).toBe('bg-purple-500');
     expect(colors.border).toBe('border-purple-400');
-    expect(colors.text).toBe('text-purple-600');
+    expect(colors.text).toContain('text-purple-600');
     expect(colors.label).toBe('Assistant');
   });
 
@@ -232,7 +232,7 @@ describe('getEventColor', () => {
     const colors = getEventColor('tool');
     expect(colors.bg).toBe('bg-green-500');
     expect(colors.border).toBe('border-green-400');
-    expect(colors.text).toBe('text-green-600');
+    expect(colors.text).toContain('text-green-600');
     expect(colors.label).toBe('Tool');
   });
 
@@ -240,7 +240,7 @@ describe('getEventColor', () => {
     const colors = getEventColor('system');
     expect(colors.bg).toBe('bg-gray-500');
     expect(colors.border).toBe('border-gray-400');
-    expect(colors.text).toBe('text-gray-600');
+    expect(colors.text).toContain('text-gray-600');
     expect(colors.label).toBe('System');
   });
 });

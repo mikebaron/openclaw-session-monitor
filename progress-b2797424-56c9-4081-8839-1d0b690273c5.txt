@@ -64,3 +64,39 @@ Started: 2026-02-17 22:27 PST
 - **Learnings:**
   - To test DOM order, find parent container and compare indexOf() for elements
 ---
+
+## 2026-02-17 23:30 PST - US-015: Add dark/light theme toggle with persistence
+- Created src/context/ThemeContext.tsx with:
+  - ThemeContext with 'theme' ('dark' | 'light') and 'toggleTheme' function
+  - ThemeProvider component that manages theme state
+  - useTheme hook for consuming theme context
+  - getStoredTheme() helper to read from localStorage
+  - saveTheme() helper to persist to localStorage
+  - Document root class syncing (adds 'dark' or 'light' class to <html>)
+- Created src/context/index.ts exporting all theme context members
+- Created src/components/ThemeToggle.tsx with:
+  - ThemeToggle button component
+  - Sun icon (SunIcon) shown in dark mode
+  - Moon icon (MoonIcon) shown in light mode
+  - data-testid="theme-toggle" for testing
+  - aria-label for accessibility ("Switch to light mode" / "Switch to dark mode")
+  - Theme-aware styling (dark: slate-700, light: slate-200)
+- Updated src/components/index.ts to export ThemeToggle
+- Created src/context/ThemeContext.test.tsx with 18 tests:
+  - getStoredTheme tests (empty localStorage, dark, light, invalid values)
+  - saveTheme tests (dark and light persistence)
+  - ThemeProvider tests (provides value, initializes from storage, initialTheme prop, toggleTheme behavior)
+  - useTheme tests (throws outside provider, returns context values)
+- Created src/components/ThemeToggle.test.tsx with 16 tests:
+  - Component rendering tests (data-testid, button element, aria-label, className prop)
+  - Icon display tests (sun in dark mode, moon in light mode)
+  - aria-label tests (correct labels for each mode)
+  - Click behavior tests (toggle changes theme, persists to localStorage, alternates, updates aria-label)
+  - Styling tests (dark/light mode classes, transition classes)
+- Files changed: 6 files (722 insertions)
+- Commit: ca57310
+- **Learnings:**
+  - Create context in src/context/ folder with index.ts for exports
+  - Use fireEvent instead of userEvent for simpler tests (userEvent not installed)
+  - Mock localStorage with a simple object that implements getItem/setItem/clear
+---

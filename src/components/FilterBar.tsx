@@ -240,14 +240,14 @@ export function FilterBar({ filterState, onFilterChange, disableUrlSync = false,
 
   return (
     <div 
-      className="flex flex-col sm:flex-row gap-4 mb-6 p-4 bg-slate-800/50 rounded-lg border border-slate-700"
+      className="flex flex-col sm:flex-row gap-4 mb-6 p-4 bg-white/50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors duration-200"
       data-testid="filter-bar"
     >
       {/* Agent Filter */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
         <label 
           htmlFor="agent-filter" 
-          className="text-sm font-medium text-gray-400"
+          className="text-sm font-medium text-slate-500 dark:text-gray-400 transition-colors duration-200"
         >
           Agent:
         </label>
@@ -257,7 +257,7 @@ export function FilterBar({ filterState, onFilterChange, disableUrlSync = false,
           value={filterState.agent}
           onChange={handleAgentChange}
           aria-label={`Filter by agent: ${agentLabel}`}
-          className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-md text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer min-w-[150px]"
+          className="px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md text-slate-700 dark:text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer min-w-[150px] transition-colors duration-200"
         >
           <option value="all">All Agents</option>
           {availableAgents.map(agent => (
@@ -272,7 +272,7 @@ export function FilterBar({ filterState, onFilterChange, disableUrlSync = false,
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
         <label 
           htmlFor="model-filter" 
-          className="text-sm font-medium text-gray-400"
+          className="text-sm font-medium text-slate-500 dark:text-gray-400 transition-colors duration-200"
         >
           Model:
         </label>
@@ -282,7 +282,7 @@ export function FilterBar({ filterState, onFilterChange, disableUrlSync = false,
           value={filterState.model}
           onChange={handleModelChange}
           aria-label={`Filter by model: ${modelLabel}`}
-          className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-md text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer min-w-[150px]"
+          className="px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md text-slate-700 dark:text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer min-w-[150px] transition-colors duration-200"
         >
           {MODEL_OPTIONS.map(option => (
             <option key={option.value} value={option.value}>
@@ -296,7 +296,7 @@ export function FilterBar({ filterState, onFilterChange, disableUrlSync = false,
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
         <label 
           htmlFor="sort-control" 
-          className="text-sm font-medium text-gray-400"
+          className="text-sm font-medium text-slate-500 dark:text-gray-400 transition-colors duration-200"
         >
           Sort by:
         </label>
@@ -306,7 +306,7 @@ export function FilterBar({ filterState, onFilterChange, disableUrlSync = false,
           value={filterState.sort}
           onChange={handleSortChange}
           aria-label={`Sort by: ${sortLabel}`}
-          className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-md text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer min-w-[150px]"
+          className="px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md text-slate-700 dark:text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer min-w-[150px] transition-colors duration-200"
         >
           {SORT_OPTIONS.map(option => (
             <option key={option.value} value={option.value}>
