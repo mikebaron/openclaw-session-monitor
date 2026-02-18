@@ -1,0 +1,45 @@
+# Progress Log
+Run: b2797424-56c9-4081-8839-1d0b690273c5
+Task: Continue OpenClaw Session Monitor project - Complete remaining 5 stories (US-014 through US-018)
+Started: 2026-02-17 22:27 PST
+
+## Codebase Patterns
+(inherited from previous run - see progress-44a139d5-11a4-4cba-9f2c-f200934384a5.txt for full list)
+- **Stack**: Vite 7.x + React 19 + TypeScript + Tailwind CSS v4
+- **Backend**: Express 5 + TypeScript in server/ folder, runs with tsx
+- **Testing**: Vitest with React Testing Library, globals enabled, jsdom environment
+- **SessionDetailResponse type**: Located in src/hooks/useSessionDetail.ts (not src/types)
+- **ParsedMessage type**: Also in src/hooks/useSessionDetail.ts
+- **Multiple text elements**: When testing for text that may appear multiple times, use getAllByText
+
+---
+
+## 2026-02-17 22:30 PST - US-014: Add session timeline visualization component
+- Created src/components/SessionTimeline.tsx with:
+  - SessionTimeline component accepting sessionDetail prop (SessionDetailResponse)
+  - Horizontal timeline with automatic time marker calculation
+  - Color-coded event types: User (blue), Assistant (purple), Tool (green), System (gray)
+  - Timeline events displayed with hover tooltip showing timestamp
+  - Empty state with icon and message for no messages
+  - Event count and duration summary
+  - Legend showing all event types
+- Utility functions exported:
+  - getEventColor(type) - returns color classes for event type
+  - parseTimelineEvents(messages) - converts ParsedMessage[] to TimelineEvent[]
+  - formatTimelineTime(timestamp) - formats ISO to time string
+  - calculateEventPosition(timestamp, start, end) - calculates % position
+  - getTimeMarkers(start, end, count) - generates axis markers
+- Updated src/components/index.ts with all exports
+- Created src/components/SessionTimeline.test.tsx with 38 tests:
+  - Component rendering tests (data-testid, header, legend)
+  - Message styling tests (blue for user, purple for assistant, green for tool, gray for system)
+  - Timeline event tests (data-testid per event, title attribute with timestamp)
+  - Empty state tests (empty messages, null sessionDetail)
+  - Utility function tests (getEventColor, parseTimelineEvents, formatTimelineTime, calculateEventPosition, getTimeMarkers)
+- Files changed: 3 files (742 insertions)
+- Commit: 934b8c6
+- **Learnings:**
+  - SessionDetailResponse and ParsedMessage types are in src/hooks/useSessionDetail.ts, not src/types
+  - When components show labels for events, use getAllByText in tests since there may be duplicates
+  - Invalid Date handling: check isNaN(date.getTime()) to detect invalid date parsing
+---
