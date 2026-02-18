@@ -2,15 +2,16 @@
  * OpenClaw Session Monitor - Backend Server
  *
  * Express server that provides API endpoints for accessing OpenClaw session data.
+ * In production mode, also serves the static frontend from dist/.
  */
 
 import express, { type Request, type Response } from 'express';
 import cors from 'cors';
 import { exec } from 'child_process';
 import { promisify } from 'util';
-import { readFile, readdir, stat } from 'fs/promises';
+import { readFile, readdir, stat, access } from 'fs/promises';
 import { homedir } from 'os';
-import { join } from 'path';
+import { join, resolve } from 'path';
 
 const execAsync = promisify(exec);
 
@@ -439,15 +440,29 @@ export async function parseSessionJSONL(sessionId: string, agentName: string = '
 }
 
 /**
- * Create and configure Express app
+ * Check if the dist directory exists (production build)
  */
-export function createApp(): express.Application {
+async function distExists(): Promise<boolean> {
+  try {
+    const distPath = resolve(process.cwd(), 'dist');
+    await access(distPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Create and configure Express app
+ * @param serveStatic - Whether to serve static files from dist/ (production mode)
+ */
+export function createApp(serveStatic: boolean = false): express.Application {
   const app = express();
 
   // Enable CORS for local development (Vite dev server)
   app.use(
     cors({
-      origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+      origin: ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173'],
       methods: ['GET', 'POST', 'OPTIONS'],
       credentials: true,
     })
@@ -498,21 +513,52 @@ export function createApp(): express.Application {
     }
   });
 
+  // In production mode, serve static files from dist/
+  if (serveStatic) {
+    const distPath = resolve(process.cwd(), 'dist');
+
+    // Serve static assets with caching
+    app.use(express.static(distPath, {
+      maxAge: '1d',
+      etag: true,
+    }));
+
+    // SPA fallback: serve index.html for all non-API routes
+    // Express 5 requires named wildcard parameters
+    app.get('/{*path}', (_req: Request, res: Response) => {
+      res.sendFile(join(distPath, 'index.html'));
+    });
+  }
+
   return app;
 }
 
+// Export distExists for testing
+export { distExists };
+
 // Start server if run directly
 const PORT = process.env.PORT ?? 3001;
+const isProduction = process.env.NODE_ENV === 'production';
 
 // Only start if this is the main module
 if (import.meta.url === `file://${process.argv[1]}`) {
   // Dynamic import to avoid circular dependency issues in tests
   const { createWebSocketServer, WS_PORT } = await import('./websocket.js');
 
-  const app = createApp();
+  // Check if dist folder exists for production mode
+  const hasDistFolder = await distExists();
+  const serveStatic = isProduction || hasDistFolder;
+
+  const app = createApp(serveStatic);
   app.listen(PORT, () => {
     console.log(`🔍 OpenClaw Session Monitor server running on port ${PORT}`);
     console.log(`   Sessions API: http://localhost:${PORT}/api/sessions`);
+    if (serveStatic) {
+      console.log(`   Frontend: http://localhost:${PORT}/`);
+      console.log(`   Mode: Production (serving static files from dist/)`);
+    } else {
+      console.log(`   Mode: Development (frontend via Vite dev server)`);
+    }
   });
 
   // Start WebSocket server for real-time updates

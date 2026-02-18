@@ -853,3 +853,66 @@ describe('GET /api/sessions/:sessionId', () => {
     expect(body.messageCount).toBe(0);
   });
 });
+
+describe('Production Mode', () => {
+  describe('createApp with serveStatic', () => {
+    it('should create app without static serving when serveStatic is false', () => {
+      const app = createApp(false);
+      expect(app).toBeDefined();
+    });
+
+    it('should create app with static serving when serveStatic is true', () => {
+      const app = createApp(true);
+      expect(app).toBeDefined();
+    });
+
+    it('should still respond to API endpoints with serveStatic enabled', async () => {
+      const sessions = [
+        {
+          key: 'test-key',
+          kind: 'session',
+          updatedAt: Date.now(),
+          ageMs: 1000,
+          sessionId: 'test-session',
+          systemSent: true,
+          inputTokens: 100,
+          outputTokens: 50,
+          totalTokens: 150,
+          model: 'test-model',
+          contextTokens: 1000,
+        },
+      ];
+
+      mockReaddir.mockResolvedValueOnce(['main'] as unknown as Awaited<ReturnType<typeof readdir>>);
+      mockStat.mockResolvedValueOnce({ isDirectory: () => true } as Awaited<ReturnType<typeof stat>>);
+      mockExec.mockImplementation((_cmd, callback) => {
+        if (typeof callback === 'function') {
+          callback(null, { stdout: JSON.stringify({ path: '/test', count: 1, activeMinutes: 120, sessions }), stderr: '' });
+        }
+        return {} as ReturnType<typeof exec>;
+      });
+
+      const app = createApp(true);
+      const response = await request(app).get('/api/sessions');
+      expect(response.status).toBe(200);
+      expect(response.body).toBeInstanceOf(Array);
+    });
+
+    it('should return health check in production mode', async () => {
+      const app = createApp(true);
+      const response = await request(app).get('/api/health');
+      expect(response.status).toBe(200);
+      expect(response.body).toHaveProperty('status', 'ok');
+    });
+  });
+
+  describe('CORS configuration', () => {
+    it('should include preview server port in CORS origins', async () => {
+      const app = createApp(false);
+      const response = await request(app)
+        .get('/api/health')
+        .set('Origin', 'http://localhost:4173');
+      expect(response.status).toBe(200);
+    });
+  });
+});

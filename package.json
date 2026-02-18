@@ -5,9 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:all": "npm run server & npm run dev",
     "build": "tsc -b && vite build",
+    "build:server": "tsc -p server/tsconfig.json",
     "lint": "eslint .",
     "preview": "vite preview",
+    "start": "NODE_ENV=production tsx server/index.ts",
+    "start:prod": "npm run build && npm run start",
     "test": "vitest run && npm run test:server",
     "test:client": "vitest run",
     "test:server": "vitest run --config server/vitest.config.ts",
