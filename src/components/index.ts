@@ -55,3 +55,5 @@ export {
   calculateEventPosition,
   getTimeMarkers,
 } from './SessionTimeline';
+
+export { ThemeToggle, type ThemeToggleProps } from './ThemeToggle';
