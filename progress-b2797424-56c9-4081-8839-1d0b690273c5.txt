@@ -43,3 +43,24 @@ Started: 2026-02-17 22:27 PST
   - When components show labels for events, use getAllByText in tests since there may be duplicates
   - Invalid Date handling: check isNaN(date.getTime()) to detect invalid date parsing
 ---
+
+## 2026-02-17 23:18 PST - US-014b: Integrate timeline into session detail modal
+- Modified src/components/SessionDetailModal.tsx:
+  - Added import for SessionTimeline component
+  - Added timeline section above messages list with heading "Activity Timeline"
+  - Timeline wrapped in horizontal scroll container (overflow-x-auto)
+  - Timeline receives sessionDetail as prop
+- Added 8 new tests to src/components/SessionDetailModal.test.tsx:
+  - timeline section renders with data-testid
+  - "Activity Timeline" heading displays
+  - SessionTimeline component renders with data-testid
+  - horizontal scroll container exists
+  - timeline appears above messages list in DOM order
+  - timeline events render for messages
+  - timeline section not rendered during loading
+  - timeline section not rendered on error
+- Files changed: 2 files (81 insertions)
+- Commit: 7d1f1c9
+- **Learnings:**
+  - To test DOM order, find parent container and compare indexOf() for elements
+---
