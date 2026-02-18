@@ -6,6 +6,27 @@ A standalone web-based visualization plugin for monitoring active OpenClaw sessi
 
 OpenClaw Session Monitor provides a beautiful, intuitive interface for visualizing and monitoring all active OpenClaw sessions at a glance. It helps identify stuck sessions, track token usage, and understand what's happening across your AI workflows.
 
+## Screenshots
+
+### Dashboard Overview
+![Dashboard Overview](screenshots/dashboard-dark.png)
+*Session monitor dashboard showing all active sessions with metrics*
+
+### Session Card
+![Session Card](screenshots/session-card-dark.png)
+*Individual session card with status, model, and timing information*
+
+### Session Detail Modal
+![Session Detail Modal](screenshots/session-detail-dark.png)
+*Detailed view with message history and activity timeline*
+
+### Light Theme
+The monitor also supports a light theme for better visibility in bright environments:
+
+![Dashboard Light Theme](screenshots/dashboard-light.png)
+
+> **Note**: To generate screenshots, run `npm run screenshots` with the server running.
+
 ## Features
 
 ### Session Management
@@ -101,6 +122,7 @@ The app will be available at http://localhost:5173 (frontend) and http://localho
 | `npm run test:watch` | Run tests in watch mode |
 | `npm run typecheck` | Run TypeScript type checking |
 | `npm run lint` | Run ESLint |
+| `npm run screenshots` | Generate UI screenshots for documentation |
 
 ### Development Workflow
 
