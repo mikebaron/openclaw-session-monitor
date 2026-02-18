@@ -1,6 +1,7 @@
 import { useEffect, useCallback } from 'react';
 import { useSessionDetail, type ParsedMessage } from '@/hooks/useSessionDetail';
 import { formatRelativeTime } from './SessionCard';
+import { SessionTimeline } from './SessionTimeline';
 
 export interface SessionDetailModalProps {
   /** The session ID to display details for */
@@ -363,6 +364,14 @@ export function SessionDetailModal({ sessionId, onClose }: SessionDetailModalPro
                       : 'Unknown'}
                   </div>
                 </div>
+              </div>
+            </div>
+
+            {/* Activity Timeline Section */}
+            <div className="p-4 border-b border-gray-800" data-testid="timeline-section">
+              <h3 className="text-sm font-semibold text-gray-300 mb-3">Activity Timeline</h3>
+              <div className="overflow-x-auto">
+                <SessionTimeline sessionDetail={sessionDetail} />
               </div>
             </div>
 
